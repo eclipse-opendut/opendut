@@ -1,9 +1,9 @@
 use leptos::prelude::*;
 use crate::components::BasePageContainer;
-use crate::components::NON_BREAKING_SPACE;
 
 use shadow_rs::shadow;
-use opendut_lea_components::FontAwesomeIcon;
+use opendut_lea_components::{ButtonColor, ButtonSize, ButtonState, FontAwesomeIcon, IconButton};
+use crate::about::AboutCard;
 
 shadow!(build);
 
@@ -13,33 +13,50 @@ pub fn AboutOverview() -> impl IntoView {
         <BasePageContainer
             title="About"
             breadcrumbs=Vec::new()
-            controls=view! { <> }
-        >
-            <div class="mt-4">
-                <table class="table">
-                    <tbody>
-                        <tr>
-                            <td>Version</td>
-                            <td>{ build::PKG_VERSION }</td>
-                        </tr>
-                        <tr>
-                            <td>Revision</td>
-                            <td>{ build::COMMIT_HASH }</td>
-                        </tr>
-                        <tr>
-                            <td>Revision Date</td>
-                            <td>{ build::COMMIT_DATE }</td>
-                        </tr>
-                        <tr>
-                            <td>Build Date</td>
-                            <td>{ build::BUILD_TIME }</td>
-                        </tr>
-                    </tbody>
-                </table>
-
-                <a href="https://opendut.eclipse.dev/">
-                    <i class=FontAwesomeIcon::ExternalLink.as_class()></i>{ NON_BREAKING_SPACE } openDuT Project Overview
+            controls=view! {
+                <a href="https://opendut.eclipse.dev/" rel="external" target="_blank">
+                    <IconButton
+                        icon=FontAwesomeIcon::ExternalLink
+                        color=ButtonColor::Link
+                        size=ButtonSize::Normal
+                        state=ButtonState::Enabled
+                        label="openDuT Project Overview"
+                        show_label=true
+                        skip_stop_propagation=true
+                        on_action=||{}
+                    />
                 </a>
+            }
+        >
+            <div class="columns is-multiline mt-4">
+                <div class="column is-half">
+                    <AboutCard
+                        icon=FontAwesomeIcon::Tag
+                        label="Version"
+                        text=build::PKG_VERSION
+                    />
+                </div>
+                <div class="column is-half">
+                    <AboutCard
+                        icon=FontAwesomeIcon::Code
+                        label="Revision"
+                        text=build::COMMIT_HASH
+                    />
+                </div>
+                <div class="column is-half">
+                    <AboutCard
+                        icon=FontAwesomeIcon::Calendar
+                        label="Revision Date"
+                        text=build::COMMIT_DATE
+                    />
+                </div>
+                <div class="column is-half">
+                    <AboutCard
+                        icon=FontAwesomeIcon::Layer
+                        label="Build Date"
+                        text=build::BUILD_TIME
+                    />
+                </div>
             </div>
         </BasePageContainer>
     }

@@ -37,6 +37,11 @@
 
 }
 
+.dut-text-ellipsis {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .dut-base-page-title {
   @extend .title, .is-5;
   color: $text;
