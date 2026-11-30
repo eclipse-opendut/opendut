@@ -1,7 +1,7 @@
 use leptos::either::EitherOf3;
 use leptos::prelude::*;
 use crate::user::{UserAuthentication, UserAuthenticationSignal};
-use crate::user::components::UserTableView;
+use crate::user::components::UserProfileView;
 
 #[component]
 pub fn UserOverview() -> impl IntoView {
@@ -10,18 +10,18 @@ pub fn UserOverview() -> impl IntoView {
     { move || { 
         match user.get() {
             UserAuthentication::Loading | UserAuthentication::Disabled | UserAuthentication::Unauthenticated => {
-                EitherOf3::A(view!{ <UserTableView /> })
+                EitherOf3::A(view!{ <UserProfileView /> })
             }
             UserAuthentication::Authenticated(data) => {
                 match data.token {
                     None => {
-                        EitherOf3::B(view! { <UserTableView /> })
+                        EitherOf3::B(view! { <UserProfileView /> })
                     }
                     Some(auth_data) => {
                         let claims = auth_data.claims;
 
                         EitherOf3::C(view! {
-                            <UserTableView claims />
+                            <UserProfileView claims />
                         })
                     }
                 }
