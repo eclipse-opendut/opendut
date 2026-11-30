@@ -13,7 +13,8 @@ leptos = { workspace = true, features = ["csr"] }
 leptos-use = { workspace = true }
 slotmap = { workspace = true }
 tracing = { workspace = true }
-web-sys = { workspace = true, features = ["Selection"] }
+wasm-bindgen-futures = { workspace = true }
+web-sys = { workspace = true, features = ["Selection", "Navigator", "Clipboard"] }
 
 [lints]
 workspace = true

@@ -4774,6 +4774,7 @@ dependencies = [
  "opendut-model",
  "slotmap",
  "tracing",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 

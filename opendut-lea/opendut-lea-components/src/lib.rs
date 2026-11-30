@@ -16,6 +16,7 @@ pub use buttons::collapse_button::CollapseButton;
 pub use buttons::confirmation_button::ConfirmationButton;
 pub use buttons::doorhanger_button::DoorhangerButton;
 pub use buttons::icon_button::IconButton;
+pub use buttons::copy_to_clipboard_button::CopyToClipboardButton;
 pub use divider::Divider;
 pub use doorhanger::{Doorhanger, DoorhangerAlignment};
 pub use error_indicator::ErrorIndicator;

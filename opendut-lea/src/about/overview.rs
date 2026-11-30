@@ -41,6 +41,7 @@ pub fn AboutOverview() -> impl IntoView {
                         icon=FontAwesomeIcon::Code
                         label="Revision"
                         text=build::COMMIT_HASH
+                        copyable=true
                     />
                 </div>
                 <div class="column is-half">

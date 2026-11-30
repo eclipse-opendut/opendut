@@ -1,7 +1,7 @@
 use crate::util::client_error_description;
 use leptos::{either::Either, prelude::*};
-use opendut_lea_components::{ButtonSize, ErrorMessage, ErrorText, FontAwesomeIcon, IconButton};
-use crate::components::{use_toaster, ButtonColor, ButtonState, SimpleButton, Toast, WarningMessage};
+use opendut_lea_components::{CopyToClipboardButton, ErrorMessage, ErrorText};
+use crate::components::{ButtonColor, ButtonState, SimpleButton, WarningMessage};
 use opendut_model::peer::PeerId;
 use crate::app::use_app_globals;
 use crate::user::UserAuthenticationSignal;
@@ -108,72 +108,13 @@ fn GenerateSetupStringTextForm(
             <div class="columns mb-0 is-align-items-center">
                 <div class="column"><label class="label">Setup-String</label></div>
                 <div class="column is-narrow">
-                    <CopyToClipboardButton setup_string=setup_string_for_clipboard_fn />
+                    <CopyToClipboardButton text=setup_string_for_clipboard_fn name="Setup-String" auto_copy=true />
                 </div>
             </div>
             <div class="control is-flex is-justify-content-center">
                 <textarea class="textarea" rows="20" placeholder="" prop:value=setup_string readonly></textarea>
             </div>
         </div>
-    }
-}
-
-#[component]
-fn CopyToClipboardButton(
-    setup_string: String,
-) -> impl IntoView {
-    let toaster = use_toaster();
-
-    let copy_action = Callback::new(move |clipboard_text: String| {
-        let text = clipboard_text.clone();
-        let toaster = toaster.clone();
-
-        leptos::task::spawn_local(async move {
-            let clipboard = window().navigator().clipboard();
-            let clipboard_promise = clipboard.write_text(&text);
-
-            match wasm_bindgen_futures::JsFuture::from(clipboard_promise).await {
-                Ok(_) => {
-                    toaster.toast(
-                        Toast::builder()
-                            .simple("Successfully copied Setup-String.")
-                            .success(),
-                    );
-                }
-                Err(_) => {
-                    toaster.toast(
-                        Toast::builder()
-                            .simple("Error while copying Setup-String.")
-                            .error(),
-                    );
-                }
-            };
-        });
-    });
-
-    let auto_copy = RwSignal::new(true);
-
-    Effect::new({
-        let setup_string = Clone::clone(&setup_string);
-        move || {
-            if auto_copy.get() {
-                auto_copy.set(false);
-                copy_action.run(setup_string.clone());
-            }
-        }
-    });
-
-    view! {
-        <IconButton
-            icon=FontAwesomeIcon::Copy
-            color=ButtonColor::Light
-            size=ButtonSize::Normal
-            state=ButtonState::Enabled
-            label="Copy to clipboard"
-            on_action=move || {
-                copy_action.run(setup_string.clone());
-            }
-        />
     }
 }
 
