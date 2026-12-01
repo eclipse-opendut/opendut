@@ -2,6 +2,11 @@ use std::collections::HashSet;
 use opendut_model::cluster::ClusterDescriptor;
 use opendut_model::topology::DeviceId;
 
+pub fn format_datetime(value: &str) -> Result<String, jiff::Error> {
+    let datetime = jiff::ZonedDateTime::strptime("%Y-%m-%d %H:%M:%S %:z", value)?;
+    Ok(datetime.strftime("%d %b %Y, %H:%M").to_string())
+}
+
 pub mod view {
     use leptos::prelude::*;
     use opendut_lea_components::FontAwesomeIcon;

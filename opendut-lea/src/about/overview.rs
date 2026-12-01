@@ -4,6 +4,7 @@ use crate::components::BasePageContainer;
 use shadow_rs::shadow;
 use opendut_lea_components::{ButtonColor, ButtonSize, ButtonState, FontAwesomeIcon, IconButton};
 use crate::about::AboutCard;
+use crate::util::format_datetime;
 
 shadow!(build);
 
@@ -48,14 +49,14 @@ pub fn AboutOverview() -> impl IntoView {
                     <AboutCard
                         icon=FontAwesomeIcon::Calendar
                         label="Revision Date"
-                        text=build::COMMIT_DATE
+                        text=format_datetime(build::COMMIT_DATE).unwrap_or_else(|_| build::COMMIT_DATE.to_owned())
                     />
                 </div>
                 <div class="column is-half">
                     <AboutCard
                         icon=FontAwesomeIcon::Layer
                         label="Build Date"
-                        text=build::BUILD_TIME
+                        text=format_datetime(build::BUILD_TIME).unwrap_or_else(|_| build::BUILD_TIME.to_owned())
                     />
                 </div>
             </div>
