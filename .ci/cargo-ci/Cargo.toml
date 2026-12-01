@@ -9,7 +9,7 @@ anyhow = { workspace = true }
 assert_fs = { workspace = true }
 axum = { workspace = true }
 cargo_metadata = { workspace = true }
-chrono = { workspace = true, default-features = true }
+jiff = { workspace = true }
 cicero = { workspace = true, features = ["cache", "commands", "distribution", "distribution_build", "workspace"] }
 clap = { workspace = true, features = ["derive", "string"] }
 flate2 = { workspace = true }

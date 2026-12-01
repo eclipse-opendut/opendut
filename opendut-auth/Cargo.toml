@@ -8,7 +8,7 @@ license.workspace = true
 [features]
 confidential_client = [
     "dep:anyhow",
-    "dep:chrono",
+    "dep:jiff",
     "dep:config",
     "dep:const_format",
     "dep:http",
@@ -27,7 +27,7 @@ registration_client = [
     "dep:openidconnect",
 ]
 public_client = [
-    "dep:chrono",
+    "dep:jiff",
     "dep:http",
     "dep:leptos",
     "dep:leptos_oidc",
@@ -42,7 +42,7 @@ anyhow = { workspace = true, optional = true }
 async-trait = { workspace = true }
 backon = { workspace = true }
 cfg-if = { workspace = true }
-chrono = { workspace = true, optional = true, default-features = false, features = ["clock", "serde", "wasmbind"] }
+jiff = { workspace = true, optional = true }
 config = { workspace = true, optional = true }
 const_format = { workspace = true, optional = true }
 http = { workspace = true, optional = true }

@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Context};
-use chrono::Local;
+use jiff::ZonedDateTime;
 use clap::{ArgAction, ValueEnum};
 use serde::{Deserialize, Serialize};
 
@@ -483,7 +483,7 @@ fn run_trivy_scans(
             .expect_show_status("Failed to download Trivy Java vulnerability DB")?;
     }
 
-    let timestamp = Local::now().format("%Y%m%d-%H%M%S").to_string();
+    let timestamp = ZonedDateTime::now().strftime("%Y%m%d-%H%M%S").to_string();
     let unique_images: BTreeSet<&str> = images.iter().map(|i| i.image.as_str()).collect();
     let out_dir_abs = fs::canonicalize(output_dir)?;
     let mut summaries = Vec::new();

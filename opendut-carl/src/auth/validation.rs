@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use chrono::{Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use serde::{Deserialize, Serialize};
 use crate::auth::{Claims, CurrentUser, MyAdditionalClaims};
@@ -52,8 +52,8 @@ pub async fn authorize_user(issuer_url: Url, issuer_remote_url: Url, access_toke
 
     let jwk = match cache.get(&key_id) {
         Ok(Some(jwk_cache_value)) => {
-            let timestamp_now = Utc::now().timestamp();
-            if timestamp_now - jwk_cache_value.last_cached > Duration::days(1).num_seconds() {
+            let timestamp_now = Timestamp::now().as_second();
+            if timestamp_now - jwk_cache_value.last_cached > SignedDuration::from_hours(24).as_secs() {
                 fetch_and_cache_jwk_from_idp(&issuer_url, key_id, jwk_requester, cache).await?
             } else {
                 jwk_cache_value.jwk
@@ -96,7 +96,7 @@ async fn fetch_and_cache_jwk_from_idp(issuer_url: &Url, key_id: String, jwk_requ
     for (kid, jwk) in &jwk_map {
         let jwk_cache_value = JwkCacheValue {
             jwk: Clone::clone(jwk),
-            last_cached: Utc::now().timestamp()
+            last_cached: Timestamp::now().as_second()
         };
         if let Err(error) = cache.insert(String::from(kid), jwk_cache_value) {
             return Err(ValidationError::Cache(format!("Failed to store jwk: {error}")));
@@ -153,7 +153,7 @@ impl JwkRequester for Jwk {
 #[cfg(test)]
 mod tests {
     use std::ops::Sub;
-    use chrono::{Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
     use googletest::{assert_that};
     use googletest::matchers::{contains_substring};
     use url::Url;
@@ -276,15 +276,15 @@ mod tests {
             let mut up_to_date_cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
             let jwk_cache_value = JwkCacheValue {
                 jwk: Clone::clone(jwk),
-                last_cached: Utc::now().timestamp()
+                last_cached: Timestamp::now().as_second()
             };
             up_to_date_cache.insert(key_id.clone(), jwk_cache_value).expect("Could not cache jwk");
 
             let mut two_day_old_cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
-            let utc_two_days_ago = Utc::now().sub(Duration::days(2));
+            let utc_two_days_ago = Timestamp::now().sub(SignedDuration::from_hours(48));
             let jwk_two_day_old_cache_value = JwkCacheValue {
                 jwk: Clone::clone(jwk),
-                last_cached: utc_two_days_ago.timestamp()
+                last_cached: utc_two_days_ago.as_second()
             };
             two_day_old_cache.insert(key_id.clone(), jwk_two_day_old_cache_value).expect("Could not cache jwk");
 

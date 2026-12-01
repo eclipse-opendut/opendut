@@ -8,7 +8,7 @@
 
 use std::collections::HashSet;
 use std::time::SystemTime;
-use chrono::DateTime;
+use jiff::Timestamp;
 use serde::{Serialize, Serializer};
 use serde::ser::SerializeStruct;
 use crate::common::task::dependency::{ParameterVariantWithDependencies, PeerConfigurationDependencyResolver};
@@ -148,8 +148,8 @@ impl Serialize for ResultItem {
                 state.serialize_field("outcome", &format!("{error}"))?;
             }
         }
-        let datetime: DateTime<chrono::Utc> = self.timestamp.into();
-        state.serialize_field("timestamp", &datetime.to_rfc3339())?;
+        let datetime = Timestamp::try_from(self.timestamp).map_err(serde::ser::Error::custom)?;
+        state.serialize_field("timestamp", &datetime.strftime("%Y-%m-%dT%H:%M:%S%.f%:z").to_string())?;
         state.end()
     }
 }

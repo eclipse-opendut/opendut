@@ -57,7 +57,7 @@ fn docker_container_uri(package: &Package, tag: &Option<DockerTag>) -> String {
 
 pub fn build_docker_image(package: &Package, tag: Option<DockerTag>) -> anyhow::Result<()> {
     let image_version_build_arg = format!("VERSION={}", crate::build::PKG_VERSION);
-    let now = chrono::Utc::now().naive_utc();
+    let now = jiff::Timestamp::now();
     let container_uri = docker_container_uri(package, &tag);
 
     // https://github.com/opencontainers/image-spec/blob/main/annotations.md

@@ -2,7 +2,7 @@ use std::ops::Not;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{DateTime, Local};
+use jiff::ZonedDateTime;
 use leptos::prelude::*;
 use leptos_use::use_interval_fn;
 use leptos_use::utils::Pausable;
@@ -24,7 +24,7 @@ type ToastMap = SlotMap<ToastKey, RwSignal<Toast>>;
 pub struct Toast {
     kind: ToastKind,
     content: ToastContent,
-    timestamp: DateTime<Local>,
+    timestamp: ZonedDateTime,
     max_ticks: Tick,
     remaining_ticks: RwSignal<Tick>,
     keep: RwSignal<bool>,
@@ -60,7 +60,7 @@ impl From<String> for Toast {
         Toast {
             kind: ToastKind::Info,
             content: ToastContent::Simple { text: value },
-            timestamp: Local::now(),
+            timestamp: ZonedDateTime::now(),
             max_ticks: ticks,
             remaining_ticks: RwSignal::new(ticks),
             keep: RwSignal::new(false),

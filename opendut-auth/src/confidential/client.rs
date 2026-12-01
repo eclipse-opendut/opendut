@@ -5,7 +5,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use backon::BlockingRetryable;
-use chrono::{NaiveDateTime, Utc};
+use jiff::Timestamp;
 use config::Config;
 use oauth2::basic::BasicTokenResponse;
 use oauth2::{AccessToken, HttpRequest, HttpResponse, TokenResponse};
@@ -39,7 +39,7 @@ pub(crate)  type SharedTokenStorage = Arc<RwLock<Option<TokenStorage>>>;
 #[derive(Debug, Clone)]
 pub(crate) struct TokenStorage {
     pub access_token: AccessToken,
-    pub expires_in: NaiveDateTime,
+    pub expires_in: Timestamp,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -159,7 +159,7 @@ impl ConfidentialClient {
             None => {
                 return Err(AuthError::ExpirationFieldMissing);
             }
-            Some(expiry_duration) => { Utc::now().naive_utc() + expiry_duration }
+            Some(expiry_duration) => { Timestamp::now() + expiry_duration }
         };
         let _token_storage = state.insert(TokenStorage {
             access_token,
@@ -178,7 +178,7 @@ impl ConfidentialClient {
     pub async fn get_token(&self) -> Result<Token, AuthError> {
         let token_storage = self.state.read().await.clone();
         let access_token = match token_storage {
-            Some(token) if Utc::now().naive_utc().lt(&token.expires_in.sub(TOKEN_GRACE_PERIOD)) => {
+            Some(token) if Timestamp::now().lt(&token.expires_in.sub(TOKEN_GRACE_PERIOD)) => {
                 Token { value: token.access_token.secret().to_string() }
             }
             _ => {

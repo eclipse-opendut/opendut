@@ -1,4 +1,4 @@
-use chrono::Local;
+use jiff::ZonedDateTime;
 use leptos::prelude::*;
 use crate::{Toast, ToastContent, Toaster, ToastKind};
 use crate::toast::duration_as_ticks;
@@ -60,7 +60,7 @@ impl From<ToastBuilder> for Toast {
         Toast {
             kind: value.kind.unwrap_or_else(|| ToastKind::Info),
             content: value.content.unwrap_or_else(|| ToastContent::Simple { text: String::new() }),
-            timestamp: Local::now(),
+            timestamp: ZonedDateTime::now(),
             max_ticks: ticks,
             remaining_ticks: RwSignal::new(ticks),
             keep: RwSignal::new(false),

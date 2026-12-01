@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 opendut-model = { workspace = true }
 
-chrono = { workspace = true, features = ["clock", "wasmbind"] }
+jiff = { workspace = true, features = ["js"] }
 leptos = { workspace = true, features = ["csr"] }
 leptos-use = { workspace = true }
 slotmap = { workspace = true }
