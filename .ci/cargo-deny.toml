@@ -19,6 +19,8 @@ ignore = [
 
     { id = "RUSTSEC-2026-0394", reason = "`rustpython_vm` is unsafe. Tracked by issue #610." },
 
+    { id = "RUSTSEC-2026-0620", reason = "`curve25519-dalek` is unsafe. Tracked by issue #638." },
+
     # Add entries here when a problem cannot be fixed immediately, and create an issue to track it.
 ]
 
