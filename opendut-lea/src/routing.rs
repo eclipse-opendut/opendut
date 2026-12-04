@@ -120,23 +120,6 @@ mod routes {
     use crate::components::auth::LoginPage;
 
     #[component]
-    fn ConfiguratorRedirect() -> impl IntoView {
-        let matched = leptos_router::hooks::use_matched().get_untracked();
-        let path = matched.trim_end_matches('/');
-        let path = path.strip_suffix("/configure").unwrap_or(path);
-
-        view! {
-            <Redirect
-                path=format!("{path}/configure/general")
-                options=leptos_router::NavigateOptions {
-                    replace: true,
-                    ..Default::default()
-                }
-            />
-        }
-    }
-
-    #[component]
     pub fn AppRoutes(app_globals: AppGlobalsResource) -> impl IntoView {
         let user = use_context::<UserAuthenticationSignal>().expect("UserAuthenticationSignal should be provided in the context.");
         
@@ -318,6 +301,50 @@ mod routes {
                     view=NotFound
                 />
             </Routes>
+        }
+    }
+    #[component]
+    fn ConfiguratorRedirect() -> impl IntoView {
+        let matched = leptos_router::hooks::use_matched().get_untracked();
+
+        view! {
+            <Redirect
+                path=configurator_redirect_path(&matched)
+                options=leptos_router::NavigateOptions {
+                    replace: true,
+                    ..Default::default()
+                }
+            />
+        }
+    }
+
+    fn configurator_redirect_path(path: &str) -> String {
+        let path = path.trim_end_matches('/');
+        let path = path.strip_suffix("/configure").unwrap_or(path);
+        format!("{path}/configure/general")
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::configurator_redirect_path;
+
+        #[test]
+        fn configurator_routes_redirect_to_general_tab() {
+            let routes = [
+                ("/clusters/example", "/clusters/example/configure/general"),
+                ("/clusters/example/", "/clusters/example/configure/general"),
+                ("/clusters/example/configure", "/clusters/example/configure/general"),
+                ("/clusters/example/configure/", "/clusters/example/configure/general"),
+
+                ("/peers/example", "/peers/example/configure/general"),
+                ("/peers/example/", "/peers/example/configure/general"),
+                ("/peers/example/configure", "/peers/example/configure/general"),
+                ("/peers/example/configure/", "/peers/example/configure/general"),
+            ];
+
+            for (route, expected) in routes {
+                assert_eq!(configurator_redirect_path(route), expected);
+            }
         }
     }
 }
