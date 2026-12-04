@@ -2,7 +2,6 @@ use leptos::prelude::*;
 
 use network_interface_list::NetworkInterfaceList;
 use opendut_lea_components::InfoMessage;
-use opendut_model::util::net::NetworkInterfaceId;
 
 use crate::peers::configurator::tabs::network::bridge_name_input::BridgeNameInput;
 use crate::peers::configurator::tabs::network::network_interface_input::NetworkInterfaceInput;
@@ -23,8 +22,8 @@ pub fn NetworkTab(user_peer_descriptor: RwSignal<UserPeerDescriptor>) -> impl In
          },
          |user_peer_descriptor, mut value: Vec<RwSignal<UserNetworkInterface>>| {
              value.sort_by(|user_network_interface_left, user_network_interface_right| {
-                 user_network_interface_left.get().configuration.display_name()
-                    .cmp(&user_network_interface_right.get().configuration.display_name())
+                 user_network_interface_left.get().kind.display_name()
+                    .cmp(&user_network_interface_right.get().kind.display_name())
              });
              user_peer_descriptor.network.network_interfaces = value;
          }
@@ -38,15 +37,9 @@ pub fn NetworkTab(user_peer_descriptor: RwSignal<UserPeerDescriptor>) -> impl In
             <h5 class="title is-5">Network Interfaces</h5>
             <NetworkInterfaceInput
                 interfaces
-                on_action = move |name, configuration| {
+                on_action = move |input| {
                     let mut interfaces = interfaces.get_untracked();
-                    let interface = RwSignal::new(
-                        UserNetworkInterface {
-                            id: NetworkInterfaceId::random(),
-                            name,
-                            configuration
-                        }
-                    );
+                    let interface = RwSignal::new(input);
                     interfaces.push(interface);
                     set_interfaces.set(interfaces);
                 }

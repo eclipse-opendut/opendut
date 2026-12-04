@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use leptos::prelude::*;
 use crate::components::{Toast, use_toaster, UserInputValue};
-use opendut_model::util::net::{NetworkInterfaceConfiguration, NetworkInterfaceId};
-use crate::peers::configurator::types::network::UserNetworkInterface;
+use opendut_model::util::net::NetworkInterfaceId;
+use crate::peers::configurator::types::network::{InterfaceKind, UserNetworkInterface};
 use crate::peers::configurator::types::UserPeerDescriptor;
 
 #[component]
@@ -120,7 +120,7 @@ fn Row(
     let user_network_interface = Signal::derive(
         move || network_interface.get()
     );
-    let network_interface_name = move || user_network_interface.get().name.name();
+    let network_interface_name = move || user_input_string(user_network_interface.get().name);
 
 
     let network_interface_function = move || {
@@ -128,40 +128,19 @@ fn Row(
 
         let network_configuration_id = user_network_interface.id;
 
-        match &user_network_interface.configuration.inner {
-            NetworkInterfaceConfiguration::Ethernet => {
-                (
-                    network_configuration_id,
-                    user_network_interface.configuration.display_name(),
-                    "-".to_string(),
-                    "-".to_string(),
-                    "-".to_string(),
-                    "-".to_string(),
-                    "-".to_string()
-                )
-            }
-            NetworkInterfaceConfiguration::Can { bitrate, sample_point, fd, data_bitrate, data_sample_point } => {
-                (
-                    network_configuration_id,
-                    user_network_interface.configuration.display_name(),
-                    (bitrate / 1000).to_string(),
-                    sample_point.to_string(),
-                    fd.to_string(),
-                    (data_bitrate / 1000).to_string(),
-                    data_sample_point.to_string()
-                )
-            }
-            NetworkInterfaceConfiguration::Vcan => {
-                (
-                    network_configuration_id,
-                    user_network_interface.configuration.display_name(),
-                    "-".to_string(),
-                    "-".to_string(),
-                    "-".to_string(),
-                    "-".to_string(),
-                    "-".to_string()
-                )
-            }
+        let display_name = user_network_interface.kind.display_name();
+        if let InterfaceKind::Can = user_network_interface.kind {
+            (
+                network_configuration_id,
+                display_name,
+                user_input_string(user_network_interface.bitrate),
+                user_input_string(user_network_interface.sample_point),
+                user_network_interface.fd.to_string(),
+                user_input_string(user_network_interface.data_bitrate),
+                user_input_string(user_network_interface.data_sample_point),
+            )
+        } else {
+            (network_configuration_id, display_name, "-".into(), "-".into(), "-".into(), "-".into(), "-".into())
         }
     };
 

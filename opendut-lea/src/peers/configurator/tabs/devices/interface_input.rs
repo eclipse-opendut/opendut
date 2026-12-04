@@ -55,8 +55,11 @@ pub fn DeviceInterfaceInput(
                     SelectionOption {
                         display_name: format!(
                             "{} ({})",
-                            interface.name.name(),
-                            interface.configuration.display_name(),
+                            match interface.name {
+                                UserInputValue::Right(name) | UserInputValue::Both(_, name) => name,
+                                UserInputValue::Left(_) => String::new(),
+                            },
+                            interface.kind.display_name(),
                         ),
                         value: interface.id.to_string(),
                     }

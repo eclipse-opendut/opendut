@@ -2,35 +2,58 @@ use std::ops::Not;
 use leptos::either::Either;
 use leptos::prelude::*;
 use opendut_lea_components::SimpleButton;
-use opendut_model::util::net::{CanSamplePoint, NetworkInterfaceConfiguration, NetworkInterfaceName, NetworkInterfaceNameError};
+use opendut_model::util::net::{NetworkInterfaceDescriptor, NetworkInterfaceId, NetworkInterfaceName, NetworkInterfaceNameError};
 
 use crate::components::{ButtonColor, ButtonSize, ButtonState, FontAwesomeIcon, IconButton, UserInput, UserInputValue};
-use crate::components::UserNetworkInterfaceConfiguration;
 use crate::components::NON_BREAKING_SPACE;
-use crate::peers::configurator::types::network::UserNetworkInterface;
+use crate::peers::configurator::types::network::{InterfaceKind, UserNetworkInterface, parse_bitrate, parse_sample_point};
 
 #[component]
 pub fn NetworkInterfaceInput<A>(
     interfaces: Signal<Vec<RwSignal<UserNetworkInterface>>>,
     on_action: A
 ) -> impl IntoView
-where A: Fn(NetworkInterfaceName, UserNetworkInterfaceConfiguration) + 'static {
+where A: Fn(UserNetworkInterface) + 'static {
 
-    let (interface_name_getter, interface_name_setter) = signal(UserInputValue::Left(String::from(NON_BREAKING_SPACE)));
-    let (bitrate_getter, bitrate_setter) = signal(UserInputValue::Right(String::from("500")));
-    let (sample_point_getter, sample_point_setter) = signal(UserInputValue::Right(String::from("0.7")));
-    let (data_bitrate_getter, data_bitrate_setter) = signal(UserInputValue::Right(String::from("2000")));
-    let (data_sample_point_getter, data_sample_point_setter) = signal(UserInputValue::Right(String::from("0.7")));
-
-    let (getter_type, setter_type) = signal(InterfaceKind::Ethernet);
-    let (can_fd_getter_type, can_fd_setter_type) = signal(false);
+    let draft = RwSignal::new(UserNetworkInterface::default());
+    let (interface_name_getter, interface_name_setter) = create_slice(
+        draft,
+        |input| input.name.clone(),
+        |input, value| input.name = value
+    );
+    let (bitrate_getter, bitrate_setter) = create_slice(
+        draft,
+        |input| input.bitrate.clone(),
+        |input, value| input.bitrate = value
+    );
+    let (sample_point_getter, sample_point_setter) = create_slice(
+        draft,
+        |input| input.sample_point.clone(),
+        |input, value| input.sample_point = value
+    );
+    let (data_bitrate_getter, data_bitrate_setter) = create_slice(
+        draft,
+        |input| input.data_bitrate.clone(),
+        |input, value| input.data_bitrate = value
+    );
+    let (data_sample_point_getter, data_sample_point_setter) = create_slice(draft, |input| input.data_sample_point.clone(), |input, value| input.data_sample_point = value);
+    let (getter_type, setter_type) = create_slice(
+        draft,
+        |input| input.kind,
+        |input, value| input.kind = value
+    );
+    let (can_fd_getter_type, can_fd_setter_type) = create_slice(
+        draft,
+        |input| input.fd,
+        |input, value| input.fd = value
+    );
 
     let name_filter = move |name: NetworkInterfaceName| {
         interfaces.with(|interfaces| {
             interfaces.iter()
                 .cloned()
                 .filter(|interface| {
-                    interface.get_untracked().name == name
+                    interface.get().name.right().is_some_and(|value| value.trim() == name.name())
                 })
                 .collect::<Vec<_>>()
         })
@@ -62,38 +85,16 @@ where A: Fn(NetworkInterfaceName, UserNetworkInterfaceConfiguration) + 'static {
 
     let bitrate_validator = move |input| { bitrate_validator(input) };
 
+    let can_add = move || {
+        let input = draft.get();
+        input.is_valid() && input.name.right().is_some_and(|name| {
+            NetworkInterfaceName::try_from(name.trim()).is_ok_and(|name| name_filter(name).is_empty())
+        })
+    };
     let button_state = Signal::derive(move || {
-        match getter_type.get() {
-            InterfaceKind::Ethernet
-            | InterfaceKind::Vcan => {
-                if interface_name_getter.get().is_left() || interface_name_getter.get().is_both() {
-                    ButtonState::Disabled
-                } else {
-                    ButtonState::Enabled
-                }
-            }
-            InterfaceKind::Can => {
-                if can_fd_getter_type.get() {
-                    if interface_name_getter.get().is_right()
-                        && bitrate_getter.get().is_right()
-                        && sample_point_getter.get().is_right()
-                        && data_bitrate_getter.get().is_right()
-                        && data_sample_point_getter.get().is_right() {
-                        ButtonState::Enabled
-                    } else {
-                        ButtonState::Disabled
-                    }
-                } else if interface_name_getter.get().is_right()
-                        && bitrate_getter.get().is_right()
-                        && sample_point_getter.get().is_right() {
-                    ButtonState::Enabled
-                } else {
-                    ButtonState::Disabled
-                }
-            }
-        }
+        if can_add() { ButtonState::Enabled } else { ButtonState::Disabled }
     });
-    
+
     let can_fd_view = {
         move || if getter_type.get() == InterfaceKind::Can {
             Either::Right(view! {
@@ -210,85 +211,35 @@ where A: Fn(NetworkInterfaceName, UserNetworkInterfaceConfiguration) + 'static {
                     label = "Add network interface"
                     show_label = true
                     on_action = move || {
-                        if let UserInputValue::Right(value) = interface_name_getter.get_untracked()
-                        && let Ok(name) = NetworkInterfaceName::try_from(value) {
-                            let configuration = match getter_type.get() {
-                                InterfaceKind::Ethernet => {
-                                    NetworkInterfaceConfiguration::Ethernet
-                                }
-                                InterfaceKind::Can => {
-                                    let sample_point = sample_point_getter.get().right().unwrap();
-                                    let data_sample_point = data_sample_point_getter.get().right().unwrap();
-                                    let bitrate = bitrate_getter.get().right().unwrap();
-                                    let data_bitrate = data_bitrate_getter.get().right().unwrap();
-
-                                    NetworkInterfaceConfiguration::Can {
-                                        bitrate: bitrate.parse::<u32>().unwrap() * 1000,
-                                        sample_point: CanSamplePoint::try_from(sample_point.parse::<f32>().unwrap()).unwrap(),
-                                        fd: can_fd_getter_type.get(),
-                                        data_bitrate: data_bitrate.parse::<u32>().unwrap() * 1000,
-                                        data_sample_point: CanSamplePoint::try_from(data_sample_point.parse::<f32>().unwrap()).unwrap(),
-                                    }
-                                }
-                                InterfaceKind::Vcan => {
-                                    NetworkInterfaceConfiguration::Vcan
-                                }
-                            };
-                            let configuration = UserNetworkInterfaceConfiguration::from(configuration);
-                            on_action(name, configuration);
-                            interface_name_setter.set(UserInputValue::Right(String::new()));
+                        if can_add()
+                            && let Ok(interface) = NetworkInterfaceDescriptor::try_from(draft.get_untracked()) {
+                            on_action(UserNetworkInterface::from(interface));
+                            draft.update(|input| {
+                                input.id = NetworkInterfaceId::random();
+                                input.name = UserInputValue::Left(String::from(NON_BREAKING_SPACE));
+                            });
                         }
                     }
                 />
             </div>
         </div>
-        {
-            can_fd_view
-        }
+        { can_fd_view }
     }
 }
 
 fn bitrate_validator(input: String) -> UserInputValue {
-    match input.parse::<u32>() {
-        Ok(_bitrate) => {
-            UserInputValue::Right(input)
-        }
-        Err(_cause) => {
-            UserInputValue::Both("Could not parse String into u32.".to_string(), input)
-        }
+    match parse_bitrate(&input) {
+        Ok(_) => UserInputValue::Right(input),
+        Err(_) => UserInputValue::Both("Enter a valid bitrate in kb/s.".to_string(), input),
     }
 }
 
 fn sample_points_validator(input: String) -> UserInputValue {
-    let sample_point_parsed = input.parse::<f32>();
-    match sample_point_parsed {
-        Ok(sample_point) => {
-            if (0.0..1.0).contains(&sample_point) {
-                match CanSamplePoint::try_from(sample_point) {
-                    Ok(_can_sample_point) => {
-                        UserInputValue::Right(input)
-                    }
-                    Err(_cause) => {
-                        UserInputValue::Both("Not a valid sample point.".to_string(), input)
-                    }
-                }
-            } else {
-                UserInputValue::Both("Range must be between 0.000 and 0.999.".to_string(), input)
-            }
-        }
-        Err(_cause) => {
-            UserInputValue::Both("Range must be between 0.000 and 0.999.".to_string(), input)
-        }
+    match parse_sample_point(&input) {
+        Ok(_) => UserInputValue::Right(input),
+        Err(_) => UserInputValue::Both("Range must be between 0.000 and 0.999.".to_string(), input),
     }
 }
-
-#[derive(Clone, PartialEq, Eq)]
-enum InterfaceKind {
-    Ethernet,
-    Can,
-    Vcan,
-}
-
 
 #[cfg(test)]
 mod test {
