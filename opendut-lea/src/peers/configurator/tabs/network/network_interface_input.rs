@@ -1,6 +1,7 @@
 use std::ops::Not;
 use leptos::either::Either;
 use leptos::prelude::*;
+use opendut_lea_components::SimpleButton;
 use opendut_model::util::net::{CanSamplePoint, NetworkInterfaceConfiguration, NetworkInterfaceName, NetworkInterfaceNameError};
 
 use crate::components::{ButtonColor, ButtonSize, ButtonState, FontAwesomeIcon, IconButton, UserInput, UserInputValue};
@@ -92,7 +93,6 @@ where A: Fn(NetworkInterfaceName, UserNetworkInterfaceConfiguration) + 'static {
             }
         }
     });
-
     
     let can_fd_view = {
         move || if getter_type.get() == InterfaceKind::Can {
@@ -174,47 +174,30 @@ where A: Fn(NetworkInterfaceName, UserNetworkInterfaceConfiguration) + 'static {
                     label = "Name"
                     placeholder = "eth0"
                 />
-                <div class="field is-align-items-top ml-4">
+                <div class="field ml-4">
                     <label class="label">Type</label>
-                    <div class="control mt-4">
-                        <label class="radio">
-                            <input 
-                                type="radio"
-                                name="interfaceType"
-                                checked = move || {
-                                    matches!(getter_type.get(), InterfaceKind::Ethernet)
-                                }
-                                on:click = move |_| {
-                                    setter_type.set(InterfaceKind::Ethernet);
-                                }/>
-                            " Ethernet "
-                        </label>
-                        <label class="radio">
-                            <input 
-                                type="radio" 
-                                name="interfaceType"
-                                checked = move || {
-                                    matches!(getter_type.get(), InterfaceKind::Can)
-                                }
-                                on:click = move |_| {
-                                    setter_type.set(InterfaceKind::Can)
-                                }
+                    <div class="field has-addons">
+                        <p class="control">
+                            <SimpleButton
+                                text="Ethernet"
+                                color=move || if matches!(getter_type.get(), InterfaceKind::Ethernet) { ButtonColor::Primary } else { ButtonColor::Light }
+                                on_action=move || setter_type.set(InterfaceKind::Ethernet)
                             />
-                            " CAN "
-                        </label>
-                        <label class="radio">
-                            <input
-                                type="radio"
-                                name="interfaceType"
-                                checked = move || {
-                                    matches!(getter_type.get(), InterfaceKind::Vcan)
-                                }
-                                on:click = move |_| {
-                                    setter_type.set(InterfaceKind::Vcan)
-                                }
+                        </p>
+                        <p class="control">
+                            <SimpleButton
+                                text="CAN"
+                                color=move || if matches!(getter_type.get(), InterfaceKind::Can) { ButtonColor::Primary } else { ButtonColor::Light }
+                                on_action=move || setter_type.set(InterfaceKind::Can)
                             />
-                            " VCAN "
-                        </label>
+                        </p>
+                        <p class="control">
+                            <SimpleButton
+                                text="VCAN"
+                                color=move || if matches!(getter_type.get(), InterfaceKind::Vcan) { ButtonColor::Primary } else { ButtonColor::Light }
+                                on_action=move || setter_type.set(InterfaceKind::Vcan)
+                            />
+                        </p>
                     </div>
                 </div>
             </div>
@@ -262,8 +245,6 @@ where A: Fn(NetworkInterfaceName, UserNetworkInterfaceConfiguration) + 'static {
         {
             can_fd_view
         }
-        <td class="is-narrow" style="text-align: center">
-        </td>
     }
 }
 

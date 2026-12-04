@@ -173,9 +173,11 @@ impl ButtonState {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 #[allow(dead_code)]
 pub enum ButtonColor {
+    #[default]
+    White,
     None,
     Danger,
     Info,
@@ -185,7 +187,6 @@ pub enum ButtonColor {
     Success,
     TextDanger,
     Warning,
-    White,
 }
 
 impl ButtonColor {
@@ -206,11 +207,12 @@ impl ButtonColor {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 #[allow(dead_code)]
 pub enum ButtonSize {
-    Small,
+    #[default]
     Normal,
+    Small,
     Medium,
     Large,
 }
