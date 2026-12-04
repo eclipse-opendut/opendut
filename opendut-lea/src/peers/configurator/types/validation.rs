@@ -3,7 +3,7 @@ use crate::peers::configurator::types::UserPeerDescriptor;
 
 impl UserPeerDescriptor {
     pub fn is_valid(&self) -> bool {
-        self.valid_general_tab() && self.valid_devices_tab()
+        self.valid_general_tab() && self.valid_network_tab() && self.valid_devices_tab()
     }
 
     pub fn valid_general_tab(&self) -> bool {
@@ -13,6 +13,7 @@ impl UserPeerDescriptor {
 
     pub fn valid_network_tab(&self) -> bool {
         self.network.bridge_name.is_right()
+            && self.network.network_interfaces.iter().all(|interface| interface.get().is_valid())
     }
 
     pub fn valid_devices_tab(&self) -> bool {
