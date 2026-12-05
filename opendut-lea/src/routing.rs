@@ -14,7 +14,6 @@ pub mod path {
     #![allow(non_upper_case_globals)]
 
     pub const dashboard: &str = "/";
-
     pub const about: &str = "/about";
     pub const documentation: &str = "/docs/";
     pub const downloads: &str = "/downloads";
@@ -104,7 +103,7 @@ impl WellKnownRoutes {
 
 mod routes {
     use leptos::prelude::*;
-    use leptos_router::components::{Route, ProtectedRoute, Routes};
+    use leptos_router::components::{Redirect, Route, ProtectedRoute, Routes};
     use leptos_router::{path};
 
     use crate::clusters::{ClusterConfigurator, ClustersOverview};
@@ -143,6 +142,14 @@ mod routes {
                     fallback=LoadingSpinner
                     redirect_path=|| "/login"
                 />
+                <Route
+                    path=path!("/clusters/:id")
+                    view=ConfiguratorRedirect
+                />
+                <Route
+                    path=path!("/clusters/:id/configure")
+                    view=ConfiguratorRedirect
+                />
                 <ProtectedRoute
                     path=path!("/clusters/:id/configure/:tab")
                     view=move || view! { <Initialized app_globals><ClusterConfigurator/></Initialized> }
@@ -156,6 +163,14 @@ mod routes {
                     condition=opendut_user
                     fallback=LoadingSpinner
                     redirect_path=|| "/login"
+                />
+                <Route
+                    path=path!("/peers/:id")
+                    view=ConfiguratorRedirect
+                />
+                <Route
+                    path=path!("/peers/:id/configure")
+                    view=ConfiguratorRedirect
                 />
                 <ProtectedRoute
                     path=path!("/peers/:id/configure/:tab")
@@ -175,6 +190,24 @@ mod routes {
                     condition=opendut_user
                     fallback=LoadingSpinner
                     redirect_path=|| "/login"
+                />
+                <Route
+                    path=path!("/viper_sources/:id")
+                    view=move || {
+                        #[cfg(feature = "viper")]
+                        view! { <ConfiguratorRedirect/> }
+                        #[cfg(not(feature = "viper"))]
+                        NotFound
+                    }
+                />
+                <Route
+                    path=path!("/viper_sources/:id/configure")
+                    view=move || {
+                        #[cfg(feature = "viper")]
+                        view! { <ConfiguratorRedirect/> }
+                        #[cfg(not(feature = "viper"))]
+                        NotFound
+                    }
                 />
                 <ProtectedRoute
                     path=path!("/viper_sources/:id/configure/:tab")
@@ -199,6 +232,24 @@ mod routes {
                     condition=opendut_user
                     fallback=LoadingSpinner
                     redirect_path=|| "/login"
+                />
+                <Route
+                    path=path!("/viper_tests/:id")
+                    view=move || {
+                        #[cfg(feature = "viper")]
+                        view! { <ConfiguratorRedirect/> }
+                        #[cfg(not(feature = "viper"))]
+                        NotFound
+                    }
+                />
+                <Route
+                    path=path!("/viper_tests/:id/configure")
+                    view=move || {
+                        #[cfg(feature = "viper")]
+                        view! { <ConfiguratorRedirect/> }
+                        #[cfg(not(feature = "viper"))]
+                        NotFound
+                    }
                 />
                 <ProtectedRoute
                     path=path!("/viper_tests/:id/configure/:tab")
@@ -250,6 +301,50 @@ mod routes {
                     view=NotFound
                 />
             </Routes>
+        }
+    }
+    #[component]
+    fn ConfiguratorRedirect() -> impl IntoView {
+        let matched = leptos_router::hooks::use_matched().get_untracked();
+
+        view! {
+            <Redirect
+                path=configurator_redirect_path(&matched)
+                options=leptos_router::NavigateOptions {
+                    replace: true,
+                    ..Default::default()
+                }
+            />
+        }
+    }
+
+    fn configurator_redirect_path(path: &str) -> String {
+        let path = path.trim_end_matches('/');
+        let path = path.strip_suffix("/configure").unwrap_or(path);
+        format!("{path}/configure/general")
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::configurator_redirect_path;
+
+        #[test]
+        fn configurator_routes_redirect_to_general_tab() {
+            let routes = [
+                ("/clusters/example", "/clusters/example/configure/general"),
+                ("/clusters/example/", "/clusters/example/configure/general"),
+                ("/clusters/example/configure", "/clusters/example/configure/general"),
+                ("/clusters/example/configure/", "/clusters/example/configure/general"),
+
+                ("/peers/example", "/peers/example/configure/general"),
+                ("/peers/example/", "/peers/example/configure/general"),
+                ("/peers/example/configure", "/peers/example/configure/general"),
+                ("/peers/example/configure/", "/peers/example/configure/general"),
+            ];
+
+            for (route, expected) in routes {
+                assert_eq!(configurator_redirect_path(route), expected);
+            }
         }
     }
 }
