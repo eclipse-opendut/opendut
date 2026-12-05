@@ -11,7 +11,6 @@
   system.stateVersion = "26.11"; # Change with great care!
 
   nixpkgs = {
-    config.allowUnfree = true;
     overlays = [
       inputs.self.overlays.opendut
     ];
@@ -48,10 +47,6 @@
 
   services = {
     openssh.enable = true;
-    iperf3 = {
-      enable = true;
-      openFirewall = true;
-    };
   };
 
   ########## localization #########################################################################
@@ -94,7 +89,6 @@
     tmux
     zellij
 
-    btop
     curl
     dnsutils
     fastfetch

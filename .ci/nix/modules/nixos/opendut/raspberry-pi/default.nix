@@ -33,7 +33,7 @@ in
     ];
 
     boot = {
-      kernelPackages = pkgs.linuxPackages;
+      kernelPackages = pkgs.linuxPackages; #don't use Rpi-specific kernel to benefit from cached package
       kernelParams = [
         "fsck.repair=yes"
       ];
@@ -41,9 +41,7 @@ in
         grub.enable = false;
         generic-extlinux-compatible.enable = true;
       };
-      consoleLogLevel = 2;
       supportedFilesystems.zfs = lib.mkForce false;
-      kernel.sysctl."vm.swappiness" = 10;
     };
 
     hardware = {
