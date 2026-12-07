@@ -1,7 +1,7 @@
 use std::ops::Not;
 use leptos::either::Either;
 use leptos::prelude::*;
-use opendut_lea_components::SimpleButton;
+use opendut_lea_components::{SimpleButton, Toggle};
 use opendut_model::util::net::{NetworkInterfaceDescriptor, NetworkInterfaceId, NetworkInterfaceName, NetworkInterfaceNameError};
 
 use crate::components::{ButtonColor, ButtonSize, ButtonState, FontAwesomeIcon, IconButton, UserInput, UserInputValue};
@@ -108,7 +108,7 @@ where A: Fn(UserNetworkInterface) + 'static {
                             placeholder = "500"
                         />
                     </div>
-                    <div>
+                    <div class="mr-3">
                         <UserInput
                             getter = sample_point_getter.into()
                             setter = sample_point_setter.into()
@@ -117,19 +117,13 @@ where A: Fn(UserNetworkInterface) + 'static {
                             placeholder = "0.000 .. 0.999"
                         />
                     </div>
-                    <label class="checkbox ml-3 mr-3">
-                    <input
-                        type="checkbox" 
-                        name="canType"
-                        checked = move || {
-                            can_fd_getter_type.get()
-                        }
-                        on:click = move |_| {
-                            can_fd_setter_type.set(!can_fd_getter_type.get());
-                        }
-                    />
-                        " CAN FD "
-                    </label>
+                    <p class="mr-3">
+                        <Toggle
+                            is_active=can_fd_getter_type
+                            on_action=move || can_fd_setter_type.set(!can_fd_getter_type.get())
+                            right_text="CAN FD"
+                        />
+                    </p>
                     {
                         move || if can_fd_getter_type.get() {
                             Either::Right(view!{
