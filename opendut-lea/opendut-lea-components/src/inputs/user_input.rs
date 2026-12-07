@@ -16,6 +16,9 @@ pub fn UserInput<A>(
     #[prop(into)] placeholder: Signal<String>,
     #[prop(into, default=Signal::from(None))] description: Signal<Option<String>>,
     #[prop(default=InputType::Text)] input_type: InputType,
+    #[prop(optional)] min: Option<f64>,
+    #[prop(optional)] max: Option<f64>,
+    #[prop(optional)] step: Option<f64>,
     #[prop(optional)] add_on: Option<ViewFn>,
     #[prop(optional)] on_enter: Option<Callback<()>>,
     #[prop(into, default=Signal::from(String::from(NON_BREAKING_SPACE)))] empty_help_text: Signal<String>,
@@ -87,6 +90,9 @@ where A: UserInputValidator + Clone + Send + Sync + 'static {
                     <input
                         class="input"
                         type=input_type.as_html_type()
+                        min=min
+                        max=max
+                        step=step
                         aria-label=move || aria_label.get()
                         placeholder=move || placeholder.get()
                         prop:value={ value_text }
