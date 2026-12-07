@@ -1,5 +1,4 @@
 use std::ops::Not;
-use leptos::either::Either;
 use leptos::prelude::*;
 use opendut_lea_components::{InputType, SimpleButton, Toggle};
 use opendut_model::util::net::{NetworkInterfaceDescriptor, NetworkInterfaceId, NetworkInterfaceName, NetworkInterfaceNameError};
@@ -16,36 +15,17 @@ pub fn NetworkInterfaceInput<A>(
 where A: Fn(UserNetworkInterface) + 'static {
 
     let draft = RwSignal::new(UserNetworkInterface::default());
+
     let (interface_name_getter, interface_name_setter) = create_slice(
         draft,
         |input| input.name.clone(),
         |input, value| input.name = value
     );
-    let (bitrate_getter, bitrate_setter) = create_slice(
-        draft,
-        |input| input.bitrate.clone(),
-        |input, value| input.bitrate = value
-    );
-    let (sample_point_getter, sample_point_setter) = create_slice(
-        draft,
-        |input| input.sample_point.clone(),
-        |input, value| input.sample_point = value
-    );
-    let (data_bitrate_getter, data_bitrate_setter) = create_slice(
-        draft,
-        |input| input.data_bitrate.clone(),
-        |input, value| input.data_bitrate = value
-    );
-    let (data_sample_point_getter, data_sample_point_setter) = create_slice(draft, |input| input.data_sample_point.clone(), |input, value| input.data_sample_point = value);
+
     let (getter_type, setter_type) = create_slice(
         draft,
         |input| input.kind,
         |input, value| input.kind = value
-    );
-    let (can_fd_getter_type, can_fd_setter_type) = create_slice(
-        draft,
-        |input| input.fd,
-        |input, value| input.fd = value
     );
 
     let name_filter = move |name: NetworkInterfaceName| {
@@ -81,95 +61,16 @@ where A: Fn(UserNetworkInterface) + 'static {
         }
     };
 
-    let sample_points_validator = move |input: String| { sample_points_validator(input) };
-
-    let bitrate_validator = move |input| { bitrate_validator(input) };
-
     let can_add = move || {
         let input = draft.get();
         input.is_valid() && input.name.right().is_some_and(|name| {
             NetworkInterfaceName::try_from(name.trim()).is_ok_and(|name| name_filter(name).is_empty())
         })
     };
+
     let button_state = Signal::derive(move || {
         if can_add() { ButtonState::Enabled } else { ButtonState::Disabled }
     });
-
-    let can_fd_view = {
-        move || if getter_type.get() == InterfaceKind::Can {
-            Either::Right(view! {
-                <div class="is-flex is-align-items-center mb-3">
-                    <div class="mr-3">
-                        <UserInput
-                            getter = bitrate_getter.into()
-                            setter = bitrate_setter.into()
-                            validator = bitrate_validator
-                            input_type = InputType::Number
-                            min=0.0
-                            label = "Bitrate (kb/s)"
-                            placeholder = "500"
-                        />
-                    </div>
-                    <div class="mr-3">
-                        <UserInput
-                            getter = sample_point_getter.into()
-                            setter = sample_point_setter.into()
-                            validator = sample_points_validator
-                            input_type = InputType::Number
-                            min=0.0
-                            max=0.999
-                            step=0.001
-                            label = "Sample Point"
-                            placeholder = "0.000 .. 0.999"
-                        />
-                    </div>
-                    <p class="mr-3">
-                        <Toggle
-                            is_active=can_fd_getter_type
-                            on_action=move || can_fd_setter_type.set(!can_fd_getter_type.get())
-                            right_text="CAN FD"
-                        />
-                    </p>
-                    {
-                        move || if can_fd_getter_type.get() {
-                            Either::Right(view!{
-                                <div class="is-flex">
-                                    <div class="mr-3">
-                                        <UserInput
-                                            getter = data_bitrate_getter.into()
-                                            setter = data_bitrate_setter.into()
-                                            validator = bitrate_validator
-                                            input_type = InputType::Number
-                                            min=0.0
-                                            label = "Data Bitrate (kb/s)"
-                                            placeholder = "1000"
-                                        />
-                                    </div>
-                                    <div>
-                                        <UserInput
-                                            getter = data_sample_point_getter.into()
-                                            setter = data_sample_point_setter.into()
-                                            validator = sample_points_validator
-                                            input_type = InputType::Number
-                                            min=0.0
-                                            max=0.999
-                                            step=0.001
-                                            label = "Data Sample Point"
-                                            placeholder = "0.000 .. 0.999"
-                                        />
-                                    </div>
-                                </div>
-                            })
-                        } else {
-                            Either::Left(view!{ <div></div> })
-                        }
-                    }
-                </div>
-            })
-        } else {
-            Either::Left(view! { <div></div> })
-        }
-    };
     
     view! {
         <div class="is-flex is-align-items-center">
@@ -229,7 +130,122 @@ where A: Fn(UserNetworkInterface) + 'static {
                 />
             </div>
         </div>
-        { can_fd_view }
+        <Show when=move || getter_type.get() == InterfaceKind::Can>
+            <CanView draft />
+        </Show>
+    }
+}
+
+#[component]
+fn CanView(draft: RwSignal<UserNetworkInterface>) -> impl IntoView {
+
+    let (bitrate_getter, bitrate_setter) = create_slice(
+        draft,
+        |input| input.bitrate.clone(),
+        |input, value| input.bitrate = value
+    );
+    let (sample_point_getter, sample_point_setter) = create_slice(
+        draft,
+        |input| input.sample_point.clone(),
+        |input, value| input.sample_point = value
+    );
+    let (data_bitrate_getter, data_bitrate_setter) = create_slice(
+        draft,
+        |input| input.data_bitrate.clone(),
+        |input, value| input.data_bitrate = value
+    );
+    let (data_sample_point_getter, data_sample_point_setter) = create_slice(
+        draft,
+        |input| input.data_sample_point.clone(),
+        |input, value| input.data_sample_point = value
+    );
+
+    let (can_fd_getter_type, can_fd_setter_type) = create_slice(
+        draft,
+        |input| input.fd,
+        |input, value| input.fd = value
+    );
+
+    view! {
+        <div class="is-flex is-align-items-center mb-3">
+            <div class="mr-3">
+                <UserInput
+                    getter = bitrate_getter.into()
+                    setter = bitrate_setter.into()
+                    validator = bitrate_validator
+                    input_type = InputType::Number
+                    min=0.0
+                    label = "Bitrate (kb/s)"
+                    placeholder = "500"
+                />
+            </div>
+            <div class="mr-3">
+                <UserInput
+                    getter = sample_point_getter.into()
+                    setter = sample_point_setter.into()
+                    validator = sample_points_validator
+                    input_type = InputType::Number
+                    min=0.0
+                    max=0.999
+                    step=0.001
+                    label = "Sample Point"
+                    placeholder = "0.000 .. 0.999"
+                />
+            </div>
+            <p class="mr-3">
+                <Toggle
+                    is_active=can_fd_getter_type
+                    on_action=move || can_fd_setter_type.set(!can_fd_getter_type.get())
+                    right_text="CAN FD"
+                />
+            </p>
+
+            <Show when=move  || can_fd_getter_type.get()>
+                <CanFDView
+                    data_bitrate_getter
+                    data_bitrate_setter
+                    data_sample_point_getter
+                    data_sample_point_setter
+                />
+            </Show>
+        </div>
+    }
+}
+
+#[component]
+fn CanFDView(
+    data_bitrate_getter: Signal<UserInputValue>,
+    data_bitrate_setter: SignalSetter<UserInputValue>,
+    data_sample_point_getter: Signal<UserInputValue>,
+    data_sample_point_setter: SignalSetter<UserInputValue>,
+) -> impl IntoView {
+    view! {
+        <div class="is-flex">
+            <div class="mr-3">
+                <UserInput
+                    getter = data_bitrate_getter.into()
+                    setter = data_bitrate_setter.into()
+                    validator = bitrate_validator
+                    input_type = InputType::Number
+                    min=0.0
+                    label = "Data Bitrate (kb/s)"
+                    placeholder = "1000"
+                />
+            </div>
+            <div>
+                <UserInput
+                    getter = data_sample_point_getter.into()
+                    setter = data_sample_point_setter.into()
+                    validator = sample_points_validator
+                    input_type = InputType::Number
+                    min=0.0
+                    max=0.999
+                    step=0.001
+                    label = "Data Sample Point"
+                    placeholder = "0.000 .. 0.999"
+                />
+            </div>
+        </div>
     }
 }
 
