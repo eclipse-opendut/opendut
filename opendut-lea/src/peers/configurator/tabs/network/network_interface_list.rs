@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use leptos::prelude::*;
+use opendut_lea_components::{OverviewTable, OverviewTableCell, TableHeading};
 use crate::components::{Toast, use_toaster, UserInputValue};
 use opendut_model::util::net::NetworkInterfaceId;
 use crate::peers::configurator::types::network::{InterfaceKind, UserNetworkInterface};
@@ -28,26 +29,21 @@ pub fn NetworkInterfaceList(
         })
     };
 
+    let headings = vec![
+        TableHeading::new("Interface Name".into()),
+        TableHeading::new("Type".into()),
+        TableHeading::new("Bitrate (kb/s)".into()),
+        TableHeading::new("Sample Point".into()),
+        TableHeading::new("CAN FD".into()),
+        TableHeading::new("Data Bitrate (kb/s)".into()),
+        TableHeading::new("Data Sample Point".into()),
+        TableHeading::new(String::new()).set_narrow(),
+    ];
+
     view! {
-        <div class="tags are-medium">
-            <table class="table is-hoverable is-fullwidth">
-                <thead>
-                    <tr>
-                        <th class="is-narrow">"Interface Name"</th>
-                        <th class="is-narrow">"Type"</th>
-                        <th class="is-narrow">"Bitrate (kb/s)"</th>
-                        <th class="is-narrow">"Sample Point"</th>
-                        <th class="is-narrow">"CAN FD"</th>
-                        <th class="is-narrow">"Data Bitrate (kb/s)"</th>
-                        <th class="is-narrow">"Data Sample Point"</th>
-                        <th class="is-narrow"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    { interface_name_list }
-                </tbody>
-            </table>
-        </div>
+        <OverviewTable headings>
+            { interface_name_list }
+        </OverviewTable>
     }
 }
 
@@ -148,28 +144,28 @@ fn Row(
 
     view! {
         <tr>
-            <td class="is-vcentered">
+            <OverviewTableCell>
                 { network_interface_name }
-            </td>
-            <td class="is-vcentered">
+            </OverviewTableCell>
+            <OverviewTableCell>
                 { network_type }
-            </td>
-            <td class="is-vcentered">
+            </OverviewTableCell>
+            <OverviewTableCell>
                 { bitrate }
-            </td>
-            <td class="is-vcentered">
+            </OverviewTableCell>
+            <OverviewTableCell>
                 { sample_point }
-            </td>
-            <td class="is-vcentered">
+            </OverviewTableCell>
+            <OverviewTableCell>
                 { fd }
-            </td>
-            <td class="is-vcentered">
+            </OverviewTableCell>
+            <OverviewTableCell>
                 { data_bitrate }
-            </td>
-            <td class="is-vcentered">
+            </OverviewTableCell>
+            <OverviewTableCell>
                 { data_sample_point }
-            </td>
-            <td class="is-vcentered">
+            </OverviewTableCell>
+            <OverviewTableCell>
                 <button class="delete button is-danger"
                     on:click=move |_| {
                         if interfaces_used_by_a_device().contains(&id) {
@@ -185,7 +181,7 @@ fn Row(
                         }
                     }
                 ></button>
-            </td>
+            </OverviewTableCell>
         </tr>
     }
 }
