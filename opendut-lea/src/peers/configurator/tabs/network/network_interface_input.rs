@@ -1,7 +1,7 @@
 use std::ops::Not;
 use leptos::either::Either;
 use leptos::prelude::*;
-use opendut_lea_components::{SimpleButton, Toggle};
+use opendut_lea_components::{InputType, SimpleButton, Toggle};
 use opendut_model::util::net::{NetworkInterfaceDescriptor, NetworkInterfaceId, NetworkInterfaceName, NetworkInterfaceNameError};
 
 use crate::components::{ButtonColor, ButtonSize, ButtonState, FontAwesomeIcon, IconButton, UserInput, UserInputValue};
@@ -104,6 +104,8 @@ where A: Fn(UserNetworkInterface) + 'static {
                             getter = bitrate_getter.into()
                             setter = bitrate_setter.into()
                             validator = bitrate_validator
+                            input_type = InputType::Number
+                            min=0.0
                             label = "Bitrate (kb/s)"
                             placeholder = "500"
                         />
@@ -113,6 +115,10 @@ where A: Fn(UserNetworkInterface) + 'static {
                             getter = sample_point_getter.into()
                             setter = sample_point_setter.into()
                             validator = sample_points_validator
+                            input_type = InputType::Number
+                            min=0.0
+                            max=0.999
+                            step=0.001
                             label = "Sample Point"
                             placeholder = "0.000 .. 0.999"
                         />
@@ -133,6 +139,8 @@ where A: Fn(UserNetworkInterface) + 'static {
                                             getter = data_bitrate_getter.into()
                                             setter = data_bitrate_setter.into()
                                             validator = bitrate_validator
+                                            input_type = InputType::Number
+                                            min=0.0
                                             label = "Data Bitrate (kb/s)"
                                             placeholder = "1000"
                                         />
@@ -142,6 +150,10 @@ where A: Fn(UserNetworkInterface) + 'static {
                                             getter = data_sample_point_getter.into()
                                             setter = data_sample_point_setter.into()
                                             validator = sample_points_validator
+                                            input_type = InputType::Number
+                                            min=0.0
+                                            max=0.999
+                                            step=0.001
                                             label = "Data Sample Point"
                                             placeholder = "0.000 .. 0.999"
                                         />
