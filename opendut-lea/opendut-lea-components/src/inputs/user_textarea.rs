@@ -2,7 +2,7 @@ use leptos::prelude::*;
 use leptos::reactive::wrappers::write::SignalSetter;
 use crate::inputs::{UserInputValidator, UserInputValue};
 
-use crate::NON_BREAKING_SPACE;
+use crate::{user_input_to_string, NON_BREAKING_SPACE};
 
 #[component]
 pub fn UserTextarea<A>(
@@ -15,11 +15,7 @@ pub fn UserTextarea<A>(
 where A: UserInputValidator + 'static {
 
     let value_text = move || {
-        getter.with(|input| match input {
-            UserInputValue::Left(_) => String::new(),
-            UserInputValue::Right(value) => value.to_owned(),
-            UserInputValue::Both(_, value) => value.to_owned(),
-        })
+        getter.with(|input| user_input_to_string(input.to_owned()))
     };
 
     let help_text = move || {

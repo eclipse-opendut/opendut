@@ -29,7 +29,7 @@ pub use inputs::user_input::UserInput;
 pub use inputs::user_select::{SelectionOption, UserSelect};
 pub use inputs::user_textarea::UserTextarea;
 pub use inputs::vector_user_input::VectorUserInput;
-pub use inputs::{InputType, UserInputError, UserInputValue};
+pub use inputs::{InputType, UserInputError, UserInputValue, user_input_to_string};
 pub use loading_spinner::LoadingSpinner;
 pub use messages::info_message::InfoMessage;
 pub use messages::warning_message::WarningMessage;

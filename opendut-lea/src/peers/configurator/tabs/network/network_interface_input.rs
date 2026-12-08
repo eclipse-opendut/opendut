@@ -76,8 +76,8 @@ where A: Fn(UserNetworkInterface) + 'static {
         <div class="is-flex is-align-items-center">
             <div class="is-flex is-align-items-stretch">
                 <UserInput
-                    getter = interface_name_getter.into()
-                    setter = interface_name_setter.into()
+                    getter = interface_name_getter
+                    setter = interface_name_setter
                     validator = name_validator
                     label = "Name"
                     placeholder = "eth0"
@@ -170,8 +170,8 @@ fn CanView(draft: RwSignal<UserNetworkInterface>) -> impl IntoView {
         <div class="is-flex is-align-items-center mb-3">
             <div class="mr-3">
                 <UserInput
-                    getter = bitrate_getter.into()
-                    setter = bitrate_setter.into()
+                    getter = bitrate_getter
+                    setter = bitrate_setter
                     validator = bitrate_validator
                     input_type = InputType::Number
                     min=0.0
@@ -181,8 +181,8 @@ fn CanView(draft: RwSignal<UserNetworkInterface>) -> impl IntoView {
             </div>
             <div class="mr-3">
                 <UserInput
-                    getter = sample_point_getter.into()
-                    setter = sample_point_setter.into()
+                    getter = sample_point_getter
+                    setter = sample_point_setter
                     validator = sample_points_validator
                     input_type = InputType::Number
                     min=0.0
@@ -223,8 +223,8 @@ fn CanFDView(
         <div class="is-flex">
             <div class="mr-3">
                 <UserInput
-                    getter = data_bitrate_getter.into()
-                    setter = data_bitrate_setter.into()
+                    getter = data_bitrate_getter
+                    setter = data_bitrate_setter
                     validator = bitrate_validator
                     input_type = InputType::Number
                     min=0.0
@@ -234,8 +234,8 @@ fn CanFDView(
             </div>
             <div>
                 <UserInput
-                    getter = data_sample_point_getter.into()
-                    setter = data_sample_point_setter.into()
+                    getter = data_sample_point_getter
+                    setter = data_sample_point_setter
                     validator = sample_points_validator
                     input_type = InputType::Number
                     min=0.0
