@@ -21,6 +21,14 @@ impl <A> UserInputValidator for A
     }
 }
 
+pub fn user_input_to_string(input: UserInputValue) -> String {
+    match input {
+        UserInputValue::Left(_) => String::new(),
+        UserInputValue::Right(value) => value.to_owned(),
+        UserInputValue::Both(_, value) => value.to_owned(),
+    }
+}
+
 pub enum InputType {
     Text,
     Number,

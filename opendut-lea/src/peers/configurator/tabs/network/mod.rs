@@ -11,7 +11,7 @@ use crate::peers::configurator::types::UserPeerDescriptor;
 mod bridge_name_input;
 mod network_interface_input;
 mod network_interface_list;
-
+mod delete_network_interface_button;
 
 #[component]
 pub fn NetworkTab(user_peer_descriptor: RwSignal<UserPeerDescriptor>) -> impl IntoView {
@@ -23,7 +23,7 @@ pub fn NetworkTab(user_peer_descriptor: RwSignal<UserPeerDescriptor>) -> impl In
          |user_peer_descriptor, mut value: Vec<RwSignal<UserNetworkInterface>>| {
              value.sort_by(|user_network_interface_left, user_network_interface_right| {
                  user_network_interface_left.get().kind.display_name()
-                    .cmp(&user_network_interface_right.get().kind.display_name())
+                    .cmp(user_network_interface_right.get().kind.display_name())
              });
              user_peer_descriptor.network.network_interfaces = value;
          }

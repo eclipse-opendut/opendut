@@ -3,7 +3,7 @@ use leptos::reactive::wrappers::write::SignalSetter;
 use web_sys::KeyboardEvent;
 use crate::inputs::{InputType, UserInputValidator, UserInputValue};
 
-use crate::NON_BREAKING_SPACE;
+use crate::{user_input_to_string, NON_BREAKING_SPACE};
 
 const INPUT_VALIDATION_DEBOUNCE_MS: f64 = 300.0;
 
@@ -32,11 +32,7 @@ where A: UserInputValidator + Clone + Send + Sync + 'static {
     };
 
     let value_text = move || {
-        getter.with(|input| match input {
-            UserInputValue::Left(_) => String::new(),
-            UserInputValue::Right(value) => value.to_owned(),
-            UserInputValue::Both(_, value) => value.to_owned(),
-        })
+        getter.with(|input| user_input_to_string(input.to_owned()))
     };
 
     let help_text = move || {

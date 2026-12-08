@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 use leptos::reactive::wrappers::write::SignalSetter;
 use crate::util::ior::Ior;
-use crate::{ButtonColor, ButtonSize, ButtonState, ConfirmationButton, FontAwesomeIcon, UserInputError};
+use crate::{user_input_to_string, ButtonColor, ButtonSize, ButtonState, ConfirmationButton, FontAwesomeIcon, UserInputError};
 use crate::inputs::{UserInputValidator, UserInputValue};
 use crate::NON_BREAKING_SPACE;
 
@@ -104,11 +104,7 @@ where
     OnDeleteFn: Fn(String) + Send + 'static
 {
     let value_text = move || {
-        getter.with(|input| match input {
-            UserInputValue::Left(_) => String::new(),
-            UserInputValue::Right(value) => value.to_owned(),
-            UserInputValue::Both(_, value) => value.to_owned(),
-        })
+        getter.with(|input| user_input_to_string(input.to_owned()))
     };
 
     let help_text = move || {
@@ -161,4 +157,3 @@ where
         </div>
     }
 }
-
