@@ -125,7 +125,7 @@ fn Row(
                             }
                         />
                     </span>
-                    <DeleteNetworkInterfaceButton user_peer_descriptor id />
+                    <DeleteNetworkInterfaceButton user_peer_descriptor id draft editing_interface />
                 </div>
             </OverviewTableCell>
         </tr>
