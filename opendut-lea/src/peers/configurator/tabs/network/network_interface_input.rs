@@ -72,6 +72,11 @@ where A: Fn(UserNetworkInterface) + 'static {
     let button_state = Signal::derive(move || {
         if can_add() { ButtonState::Enabled } else { ButtonState::Disabled }
     });
+
+    let reset_draft = move || {
+        editing_interface.set(None);
+        draft.set(UserNetworkInterface::default());
+    };
     
     view! {
         <div class="is-flex is-align-items-center">
@@ -110,7 +115,7 @@ where A: Fn(UserNetworkInterface) + 'static {
                     </div>
                 </div>
             </div>
-            <div class="ml-4">
+            <div class="ml-4 is-flex is-align-items-flex-end">
                 <IconButton
                     icon = Signal::derive(move || if editing_interface.get().is_some() { FontAwesomeIcon::Save } else { FontAwesomeIcon::Plus })
                     color = ButtonColor::Success
@@ -122,14 +127,23 @@ where A: Fn(UserNetworkInterface) + 'static {
                         if can_add()
                             && let Ok(interface) = NetworkInterfaceDescriptor::try_from(draft.get_untracked()) {
                             on_action(UserNetworkInterface::from(interface));
-                            editing_interface.set(None);
-                            draft.update(|input| {
-                                input.id = NetworkInterfaceId::random();
-                                input.name = UserInputValue::Left(String::from(NON_BREAKING_SPACE));
-                            });
+                            reset_draft();
                         }
                     }
                 />
+                <Show when=move || editing_interface.get().is_some()>
+                    <div class="ml-2">
+                        <IconButton
+                            icon = FontAwesomeIcon::XMark
+                            color = ButtonColor::Light
+                            size = ButtonSize::Normal
+                            state = ButtonState::Enabled
+                            label = "Cancel"
+                            show_label = true
+                            on_action = move || reset_draft()
+                        />
+                    </div>
+                </Show>
             </div>
         </div>
         <Show when=move || getter_type.get() == InterfaceKind::Can>
