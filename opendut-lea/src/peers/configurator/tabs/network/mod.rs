@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 
 use network_interface_list::NetworkInterfaceList;
-use opendut_lea_components::InfoMessage;
+use opendut_lea_components::{user_input_to_string, InfoMessage};
 
 use crate::peers::configurator::tabs::network::bridge_name_input::BridgeNameInput;
 use crate::peers::configurator::tabs::network::network_interface_input::NetworkInterfaceInput;
@@ -16,15 +16,28 @@ mod delete_network_interface_button;
 #[component]
 pub fn NetworkTab(user_peer_descriptor: RwSignal<UserPeerDescriptor>) -> impl IntoView {
 
+    fn sort_interfaces(interfaces: &mut [RwSignal<UserNetworkInterface>]) {
+        interfaces.sort_by(|left, right| {
+            let left = left.get();
+            let right = right.get();
+            let left_name = user_input_to_string(left.name.clone()).to_lowercase();
+            let right_name = user_input_to_string(right.name.clone()).to_lowercase();
+
+            left.kind
+                .display_name()
+                .cmp(right.kind.display_name())
+                .then_with(|| left_name.cmp(&right_name))
+        });
+    }
+
     let (interfaces, set_interfaces) = create_slice(user_peer_descriptor,
          |user_peer_descriptor| {
-             Clone::clone(&user_peer_descriptor.network.network_interfaces)
+             let mut interfaces = Clone::clone(&user_peer_descriptor.network.network_interfaces);
+             sort_interfaces(&mut interfaces);
+             interfaces
          },
          |user_peer_descriptor, mut value: Vec<RwSignal<UserNetworkInterface>>| {
-             value.sort_by(|user_network_interface_left, user_network_interface_right| {
-                 user_network_interface_left.get().kind.display_name()
-                    .cmp(user_network_interface_right.get().kind.display_name())
-             });
+             sort_interfaces(&mut value);
              user_peer_descriptor.network.network_interfaces = value;
          }
     );
