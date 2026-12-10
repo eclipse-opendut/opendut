@@ -91,6 +91,7 @@ pub enum FontAwesomeIcon {
     Dashboard,
     Downloads,
     Duplicate,
+    Edit,
     EllipsisVertical,
     Email,
     ExternalLink,
@@ -131,6 +132,7 @@ impl FontAwesomeIcon {
             FontAwesomeIcon::Dashboard => "fa-solid fa-gauge-high",
             FontAwesomeIcon::Downloads => "fa-solid fa-download",
             FontAwesomeIcon::Duplicate => "fa-solid fa-clone",
+            FontAwesomeIcon::Edit => "fa-solid fa-pen",
             FontAwesomeIcon::EllipsisVertical => "fa-solid fa-ellipsis-vertical",
             FontAwesomeIcon::Email => "fa-regular fa-envelope",
             FontAwesomeIcon::ExternalLink => "fa-solid fa-arrow-up-right-from-square",
@@ -187,6 +189,7 @@ pub enum ButtonColor {
     Primary,
     Success,
     TextDanger,
+    TextWarning,
     Warning,
 }
 
@@ -203,6 +206,7 @@ impl ButtonColor {
             ButtonColor::Primary => "is-primary",
             ButtonColor::Success => "is-success",
             ButtonColor::TextDanger => "is-white has-text-danger",
+            ButtonColor::TextWarning => "is-white has-text-warning",
             ButtonColor::Warning => "is-warning",
             ButtonColor::White => "is-white",
         }

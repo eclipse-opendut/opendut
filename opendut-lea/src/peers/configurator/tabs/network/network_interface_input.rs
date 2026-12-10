@@ -10,11 +10,11 @@ use crate::peers::configurator::types::network::{InterfaceKind, UserNetworkInter
 #[component]
 pub fn NetworkInterfaceInput<A>(
     interfaces: Signal<Vec<RwSignal<UserNetworkInterface>>>,
+    draft: RwSignal<UserNetworkInterface>,
+    editing_interface: RwSignal<Option<NetworkInterfaceId>>,
     on_action: A
 ) -> impl IntoView
 where A: Fn(UserNetworkInterface) + 'static {
-
-    let draft = RwSignal::new(UserNetworkInterface::default());
 
     let (interface_name_getter, interface_name_setter) = create_slice(
         draft,
@@ -33,7 +33,8 @@ where A: Fn(UserNetworkInterface) + 'static {
             interfaces.iter()
                 .cloned()
                 .filter(|interface| {
-                    interface.get().name.right().is_some_and(|value| value.trim() == name.name())
+                    Some(interface.get().id) != editing_interface.get()
+                        && interface.get().name.right().is_some_and(|value| value.trim() == name.name())
                 })
                 .collect::<Vec<_>>()
         })
@@ -111,16 +112,17 @@ where A: Fn(UserNetworkInterface) + 'static {
             </div>
             <div class="ml-4">
                 <IconButton
-                    icon = FontAwesomeIcon::Plus
+                    icon = Signal::derive(move || if editing_interface.get().is_some() { FontAwesomeIcon::Save } else { FontAwesomeIcon::Plus })
                     color = ButtonColor::Success
                     size = ButtonSize::Normal
                     state = button_state
-                    label = "Add network interface"
+                    label = Signal::derive(move || if editing_interface.get().is_some() { "Save network interface".to_string() } else { "Add network interface".to_string() })
                     show_label = true
                     on_action = move || {
                         if can_add()
                             && let Ok(interface) = NetworkInterfaceDescriptor::try_from(draft.get_untracked()) {
                             on_action(UserNetworkInterface::from(interface));
+                            editing_interface.set(None);
                             draft.update(|input| {
                                 input.id = NetworkInterfaceId::random();
                                 input.name = UserInputValue::Left(String::from(NON_BREAKING_SPACE));
