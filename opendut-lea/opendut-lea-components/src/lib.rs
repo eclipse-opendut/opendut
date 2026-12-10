@@ -189,7 +189,7 @@ pub enum ButtonColor {
     Primary,
     Success,
     TextDanger,
-    TextWarning,
+    TextLink,
     Warning,
 }
 
@@ -206,7 +206,7 @@ impl ButtonColor {
             ButtonColor::Primary => "is-primary",
             ButtonColor::Success => "is-success",
             ButtonColor::TextDanger => "is-white has-text-danger",
-            ButtonColor::TextWarning => "is-white has-text-warning",
+            ButtonColor::TextLink => "is-white has-text-link",
             ButtonColor::Warning => "is-warning",
             ButtonColor::White => "is-white",
         }
