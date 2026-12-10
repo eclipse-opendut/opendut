@@ -2,12 +2,15 @@ use std::sync::Arc;
 use leptos::prelude::*;
 use opendut_lea_components::{use_toaster, ButtonColor, ButtonSize, ButtonState, ConfirmationButton, FontAwesomeIcon, Toast, user_input_to_string};
 use opendut_model::util::net::NetworkInterfaceId;
+use crate::peers::configurator::types::network::UserNetworkInterface;
 use crate::peers::configurator::types::UserPeerDescriptor;
 
 #[component]
 pub fn DeleteNetworkInterfaceButton(
     user_peer_descriptor: RwSignal<UserPeerDescriptor>,
     id: NetworkInterfaceId,
+    draft: RwSignal<UserNetworkInterface>,
+    editing_interface: RwSignal<Option<NetworkInterfaceId>>,
 ) -> impl IntoView {
 
     let toaster = use_toaster();
@@ -61,16 +64,22 @@ pub fn DeleteNetworkInterfaceButton(
         }
     });
     
-    let on_confirm = move || if interfaces_used_by_a_device().contains(&id) {
-        deletion_failed_action.dispatch(id);
-    } else {
-        let remaining_interfaces = interfaces_getter.with_untracked(|interfaces| {
-            interfaces.iter()
-                .filter(|&interface| id != interface.get_untracked().id)
-                .cloned()
-                .collect::<Vec<_>>()
-        });
-        interfaces_setter.set(remaining_interfaces);
+    let on_confirm = move || {
+        if interfaces_used_by_a_device().contains(&id) {
+            deletion_failed_action.dispatch(id);
+        } else {
+            let remaining_interfaces = interfaces_getter.with_untracked(|interfaces| {
+                interfaces.iter()
+                    .filter(|&interface| id != interface.get_untracked().id)
+                    .cloned()
+                    .collect::<Vec<_>>()
+            });
+            interfaces_setter.set(remaining_interfaces);
+            if editing_interface.get_untracked() == Some(id) {
+                editing_interface.set(None);
+                draft.set(UserNetworkInterface::default());
+            }
+        }
     };
     
     view! {
