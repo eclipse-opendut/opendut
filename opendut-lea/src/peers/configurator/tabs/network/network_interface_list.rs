@@ -13,24 +13,6 @@ pub fn NetworkInterfaceList(
     editing_interface: RwSignal<Option<NetworkInterfaceId>>,
 ) -> impl IntoView {
 
-    let interface_name_list = move || {
-        interfaces.with(|interface_names| {
-            interface_names.iter()
-                .cloned()
-                .map(|interface| {
-                    view! {
-                        <Row
-                            network_interface=interface
-                            user_peer_descriptor
-                            draft
-                            editing_interface
-                        />
-                    }
-                })
-                .collect::<Vec<_>>()
-        })
-    };
-
     let headings = vec![
         TableHeading::new("Interface Name".into()),
         TableHeading::new("Type".into()),
@@ -40,7 +22,20 @@ pub fn NetworkInterfaceList(
 
     view! {
         <OverviewTable headings>
-            { interface_name_list }
+            <For
+                each=move || interfaces.get()
+                key=|interface| interface.get().id
+                children=move |interface| {
+                    view! {
+                        <Row
+                            network_interface=interface
+                            user_peer_descriptor
+                            draft
+                            editing_interface
+                        />
+                    }
+                }
+            />
         </OverviewTable>
     }
 }
