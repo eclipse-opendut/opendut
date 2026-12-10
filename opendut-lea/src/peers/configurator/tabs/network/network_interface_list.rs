@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use opendut_lea_components::{user_input_to_string, OverviewTable, OverviewTableCell, TableHeading};
+use opendut_lea_components::{user_input_to_string, OverviewTable, OverviewTableCell, TableHeading, Divider, Tag, ButtonColor};
 use crate::peers::configurator::tabs::network::delete_network_interface_button::DeleteNetworkInterfaceButton;
 use crate::peers::configurator::types::network::{InterfaceKind, UserNetworkInterface};
 use crate::peers::configurator::types::UserPeerDescriptor;
@@ -29,12 +29,8 @@ pub fn NetworkInterfaceList(
     let headings = vec![
         TableHeading::new("Interface Name".into()),
         TableHeading::new("Type".into()),
-        TableHeading::new("Bitrate (kb/s)".into()),
-        TableHeading::new("Sample Point".into()),
-        TableHeading::new("CAN FD".into()),
-        TableHeading::new("Data Bitrate (kb/s)".into()),
-        TableHeading::new("Data Sample Point".into()),
-        TableHeading::new(String::new()).set_narrow(),
+        TableHeading::new("Configuration".into()),
+        TableHeading::new("Action".into()).set_narrow(),
     ];
 
     view! {
@@ -56,28 +52,8 @@ fn Row(
     let network_interface_name = move || user_input_to_string(user_network_interface.get().name);
 
 
-    let network_interface_function = move || {
-        let user_network_interface = user_network_interface.get_untracked();
-
-        let network_configuration_id = user_network_interface.id;
-
-        let display_name = user_network_interface.kind.display_name();
-        if let InterfaceKind::Can = user_network_interface.kind {
-            (
-                network_configuration_id,
-                display_name,
-                user_input_to_string(user_network_interface.bitrate),
-                user_input_to_string(user_network_interface.sample_point),
-                user_network_interface.fd.to_string(),
-                user_input_to_string(user_network_interface.data_bitrate),
-                user_input_to_string(user_network_interface.data_sample_point),
-            )
-        } else {
-            (network_configuration_id, display_name, "-".into(), "-".into(), "-".into(), "-".into(), "-".into())
-        }
-    };
-
-    let (id, network_type, bitrate, sample_point, fd, data_bitrate, data_sample_point) = network_interface_function();
+    let id = user_network_interface.get_untracked().id;
+    let network_type = move || user_network_interface.get().kind.display_name();
 
     view! {
         <tr>
@@ -85,29 +61,85 @@ fn Row(
                 { network_interface_name }
             </OverviewTableCell>
             <OverviewTableCell>
-                { network_type }
+                <div class="is-flex is-align-items-center is-flex-wrap-wrap">
+                    <p class="pr-3"> { network_type } </p>
+                    { move || {
+                        let interface = user_network_interface.get();
+                        (interface.kind == InterfaceKind::Can && interface.fd).then(|| view! {
+                            <Tag text="FD" color=ButtonColor::InfoLight />
+                        })
+                    } }
+                </div>
             </OverviewTableCell>
             <OverviewTableCell>
-                { bitrate }
+                {
+                    move || {
+                        let interface = user_network_interface.get();
+                        match interface.kind {
+                            InterfaceKind::Can => view! {
+                                <div class="is-flex is-align-items-center">
+                                    <ConfigurationItem
+                                        label="Bitrate"
+                                        value=user_input_to_string(interface.bitrate)
+                                        unit="kb/s"
+                                    />
+                                    <ConfigurationItem
+                                        label="Sample Point"
+                                        value=user_input_to_string(interface.sample_point)
+                                    />
+                                    { interface.fd.then(|| view! {
+                                        <Divider is_vertical=true />
+                                        <ConfigurationItem
+                                            label="Data Bitrate"
+                                            value=user_input_to_string(interface.data_bitrate)
+                                            unit="kb/s"
+                                        />
+                                        <ConfigurationItem
+                                            label="Data Sample Point"
+                                            value=user_input_to_string(interface.data_sample_point)
+                                        />
+                                    }) }
+                                </div>
+                            }.into_any(),
+                            InterfaceKind::Ethernet | InterfaceKind::Vcan => view! {
+                                <span class="has-text-grey">"-"</span>
+                            }.into_any(),
+                        }
+                    }
+                }
             </OverviewTableCell>
             <OverviewTableCell>
-                { sample_point }
-            </OverviewTableCell>
-            <OverviewTableCell>
-                { fd }
-            </OverviewTableCell>
-            <OverviewTableCell>
-                { data_bitrate }
-            </OverviewTableCell>
-            <OverviewTableCell>
-                { data_sample_point }
-            </OverviewTableCell>
-            <OverviewTableCell>
-                <DeleteNetworkInterfaceButton
-                    user_peer_descriptor
-                    id
-                />
+                <div class="is-pulled-right">
+                    <DeleteNetworkInterfaceButton user_peer_descriptor id />
+                </div>
             </OverviewTableCell>
         </tr>
+    }
+}
+
+#[component]
+fn ConfigurationItem(
+    label: &'static str,
+    value: String,
+    #[prop(optional)] unit: Option<&'static str>,
+) -> impl IntoView {
+    view! {
+        <dl class="is-flex is-flex-shrink-0">
+            <div class="mr-5">
+                <p class="is-size-7 has-text-grey-dark">{ label }</p>
+                <p class="has-text-weight-semibold is-flex is-align-items-baseline">
+                    { value }
+                    {
+                        unit.map(|unit| {
+                            view! {
+                                <span class="is-size-7 has-text-grey has-text-weight-normal ml-1">
+                                    {unit}
+                                </span>
+                            }
+                        })
+                    }
+                </p>
+            </div>
+        </dl>
     }
 }
