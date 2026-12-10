@@ -29,7 +29,7 @@ impl InterfaceKind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UserNetworkInterface {
     pub id: NetworkInterfaceId,
     pub name: UserInputValue,
