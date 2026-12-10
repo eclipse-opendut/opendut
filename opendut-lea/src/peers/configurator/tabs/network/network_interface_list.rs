@@ -115,7 +115,7 @@ fn Row(
                     <span class="pr-2">
                         <IconButton
                             icon=FontAwesomeIcon::Edit
-                            color=ButtonColor::TextWarning
+                            color=ButtonColor::TextLink
                             size=ButtonSize::Normal
                             state=ButtonState::Enabled
                             label="Edit Network Interface"
