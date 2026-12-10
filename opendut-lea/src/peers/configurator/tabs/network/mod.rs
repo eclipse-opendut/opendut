@@ -29,6 +29,9 @@ pub fn NetworkTab(user_peer_descriptor: RwSignal<UserPeerDescriptor>) -> impl In
          }
     );
 
+    let draft = RwSignal::new(UserNetworkInterface::default());
+    let editing_interface = RwSignal::new(None);
+
     view! {
         <InfoMessage
             text="An Interface is a physical or virtual networking port on the computer where EDGAR is installed."
@@ -37,15 +40,20 @@ pub fn NetworkTab(user_peer_descriptor: RwSignal<UserPeerDescriptor>) -> impl In
             <h5 class="title is-5">Network Interfaces</h5>
             <NetworkInterfaceInput
                 interfaces
+                draft
+                editing_interface
                 on_action = move |input| {
                     let mut interfaces = interfaces.get_untracked();
-                    let interface = RwSignal::new(input);
-                    interfaces.push(interface);
+                    if let Some(interface) = interfaces.iter().find(|interface| interface.get_untracked().id == input.id) {
+                        interface.set(input);
+                    } else {
+                        interfaces.push(RwSignal::new(input));
+                    }
                     set_interfaces.set(interfaces);
                 }
             />
             <label class="label">Configured Network Interfaces</label>
-            <NetworkInterfaceList interfaces user_peer_descriptor />
+            <NetworkInterfaceList interfaces user_peer_descriptor draft editing_interface />
         </div>
         <div class="box">
             <BridgeNameInput user_peer_descriptor />

@@ -1,5 +1,6 @@
 use leptos::prelude::*;
-use opendut_lea_components::{user_input_to_string, OverviewTable, OverviewTableCell, TableHeading, Divider, Tag, ButtonColor};
+use opendut_model::util::net::NetworkInterfaceId;
+use opendut_lea_components::{user_input_to_string, OverviewTable, OverviewTableCell, TableHeading, Divider, Tag, ButtonColor, IconButton, FontAwesomeIcon, ButtonSize, ButtonState};
 use crate::peers::configurator::tabs::network::delete_network_interface_button::DeleteNetworkInterfaceButton;
 use crate::peers::configurator::types::network::{InterfaceKind, UserNetworkInterface};
 use crate::peers::configurator::types::UserPeerDescriptor;
@@ -7,7 +8,9 @@ use crate::peers::configurator::types::UserPeerDescriptor;
 #[component]
 pub fn NetworkInterfaceList(
     interfaces: Signal<Vec<RwSignal<UserNetworkInterface>>>,
-    user_peer_descriptor: RwSignal<UserPeerDescriptor>
+    user_peer_descriptor: RwSignal<UserPeerDescriptor>,
+    draft: RwSignal<UserNetworkInterface>,
+    editing_interface: RwSignal<Option<NetworkInterfaceId>>,
 ) -> impl IntoView {
 
     let interface_name_list = move || {
@@ -19,6 +22,8 @@ pub fn NetworkInterfaceList(
                         <Row
                             network_interface=interface
                             user_peer_descriptor
+                            draft
+                            editing_interface
                         />
                     }
                 })
@@ -44,6 +49,8 @@ pub fn NetworkInterfaceList(
 fn Row(
     network_interface: RwSignal<UserNetworkInterface>,
     user_peer_descriptor: RwSignal<UserPeerDescriptor>,
+    draft: RwSignal<UserNetworkInterface>,
+    editing_interface: RwSignal<Option<NetworkInterfaceId>>,
 ) -> impl IntoView {
 
     let user_network_interface = Signal::derive(
@@ -109,7 +116,20 @@ fn Row(
                 }
             </OverviewTableCell>
             <OverviewTableCell>
-                <div class="is-pulled-right">
+                <div class="is-flex is-pulled-right">
+                    <span class="pr-2">
+                        <IconButton
+                            icon=FontAwesomeIcon::Edit
+                            color=ButtonColor::TextWarning
+                            size=ButtonSize::Normal
+                            state=ButtonState::Enabled
+                            label="Edit Network Interface"
+                            on_action=move || {
+                                draft.set(network_interface.get_untracked());
+                                editing_interface.set(Some(id));
+                            }
+                        />
+                    </span>
                     <DeleteNetworkInterfaceButton user_peer_descriptor id />
                 </div>
             </OverviewTableCell>
