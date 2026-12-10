@@ -1,35 +1,40 @@
 use std::ops::Not;
-use leptos::either::Either;
 use leptos::prelude::*;
-use opendut_model::util::net::{CanSamplePoint, NetworkInterfaceConfiguration, NetworkInterfaceName, NetworkInterfaceNameError};
+use opendut_lea_components::{InputType, SimpleButton, Toggle};
+use opendut_model::util::net::{NetworkInterfaceDescriptor, NetworkInterfaceId, NetworkInterfaceName, NetworkInterfaceNameError};
 
 use crate::components::{ButtonColor, ButtonSize, ButtonState, FontAwesomeIcon, IconButton, UserInput, UserInputValue};
-use crate::components::UserNetworkInterfaceConfiguration;
 use crate::components::NON_BREAKING_SPACE;
-use crate::peers::configurator::types::network::UserNetworkInterface;
+use crate::peers::configurator::types::network::{InterfaceKind, UserNetworkInterface, parse_bitrate, parse_sample_point};
 
 #[component]
 pub fn NetworkInterfaceInput<A>(
     interfaces: Signal<Vec<RwSignal<UserNetworkInterface>>>,
+    draft: RwSignal<UserNetworkInterface>,
+    editing_interface: RwSignal<Option<NetworkInterfaceId>>,
     on_action: A
 ) -> impl IntoView
-where A: Fn(NetworkInterfaceName, UserNetworkInterfaceConfiguration) + 'static {
+where A: Fn(UserNetworkInterface) + 'static {
 
-    let (interface_name_getter, interface_name_setter) = signal(UserInputValue::Left(String::from(NON_BREAKING_SPACE)));
-    let (bitrate_getter, bitrate_setter) = signal(UserInputValue::Right(String::from("500")));
-    let (sample_point_getter, sample_point_setter) = signal(UserInputValue::Right(String::from("0.7")));
-    let (data_bitrate_getter, data_bitrate_setter) = signal(UserInputValue::Right(String::from("2000")));
-    let (data_sample_point_getter, data_sample_point_setter) = signal(UserInputValue::Right(String::from("0.7")));
+    let (interface_name_getter, interface_name_setter) = create_slice(
+        draft,
+        |input| input.name.clone(),
+        |input, value| input.name = value
+    );
 
-    let (getter_type, setter_type) = signal(InterfaceKind::Ethernet);
-    let (can_fd_getter_type, can_fd_setter_type) = signal(false);
+    let (getter_type, setter_type) = create_slice(
+        draft,
+        |input| input.kind,
+        |input, value| input.kind = value
+    );
 
     let name_filter = move |name: NetworkInterfaceName| {
         interfaces.with(|interfaces| {
             interfaces.iter()
                 .cloned()
                 .filter(|interface| {
-                    interface.get_untracked().name == name
+                    Some(interface.get().id) != editing_interface.get()
+                        && interface.get().name.right().is_some_and(|value| value.trim() == name.name())
                 })
                 .collect::<Vec<_>>()
         })
@@ -57,257 +62,222 @@ where A: Fn(NetworkInterfaceName, UserNetworkInterfaceConfiguration) + 'static {
         }
     };
 
-    let sample_points_validator = move |input: String| { sample_points_validator(input) };
-
-    let bitrate_validator = move |input| { bitrate_validator(input) };
+    let can_add = move || {
+        let input = draft.get();
+        input.is_valid() && input.name.right().is_some_and(|name| {
+            NetworkInterfaceName::try_from(name.trim()).is_ok_and(|name| name_filter(name).is_empty())
+        })
+    };
 
     let button_state = Signal::derive(move || {
-        match getter_type.get() {
-            InterfaceKind::Ethernet
-            | InterfaceKind::Vcan => {
-                if interface_name_getter.get().is_left() || interface_name_getter.get().is_both() {
-                    ButtonState::Disabled
-                } else {
-                    ButtonState::Enabled
-                }
-            }
-            InterfaceKind::Can => {
-                if can_fd_getter_type.get() {
-                    if interface_name_getter.get().is_right()
-                        && bitrate_getter.get().is_right()
-                        && sample_point_getter.get().is_right()
-                        && data_bitrate_getter.get().is_right()
-                        && data_sample_point_getter.get().is_right() {
-                        ButtonState::Enabled
-                    } else {
-                        ButtonState::Disabled
-                    }
-                } else if interface_name_getter.get().is_right()
-                        && bitrate_getter.get().is_right()
-                        && sample_point_getter.get().is_right() {
-                    ButtonState::Enabled
-                } else {
-                    ButtonState::Disabled
-                }
-            }
-        }
+        if can_add() { ButtonState::Enabled } else { ButtonState::Disabled }
     });
 
-    
-    let can_fd_view = {
-        move || if getter_type.get() == InterfaceKind::Can {
-            Either::Right(view! {
-                <div class="is-flex is-align-items-center mb-3">
-                    <div class="mr-3">
-                        <UserInput
-                            getter = bitrate_getter.into()
-                            setter = bitrate_setter.into()
-                            validator = bitrate_validator
-                            label = "Bitrate (kb/s)"
-                            placeholder = "500"
-                        />
-                    </div>
-                    <div>
-                        <UserInput
-                            getter = sample_point_getter.into()
-                            setter = sample_point_setter.into()
-                            validator = sample_points_validator
-                            label = "Sample Point"
-                            placeholder = "0.000 .. 0.999"
-                        />
-                    </div>
-                    <label class="checkbox ml-3 mr-3">
-                    <input
-                        type="checkbox" 
-                        name="canType"
-                        checked = move || {
-                            can_fd_getter_type.get()
-                        }
-                        on:click = move |_| {
-                            can_fd_setter_type.set(!can_fd_getter_type.get());
-                        }
-                    />
-                        " CAN FD "
-                    </label>
-                    {
-                        move || if can_fd_getter_type.get() {
-                            Either::Right(view!{
-                                <div class="is-flex">
-                                    <div class="mr-3">
-                                        <UserInput
-                                            getter = data_bitrate_getter.into()
-                                            setter = data_bitrate_setter.into()
-                                            validator = bitrate_validator
-                                            label = "Data Bitrate (kb/s)"
-                                            placeholder = "1000"
-                                        />
-                                    </div>
-                                    <div>
-                                        <UserInput
-                                            getter = data_sample_point_getter.into()
-                                            setter = data_sample_point_setter.into()
-                                            validator = sample_points_validator
-                                            label = "Data Sample Point"
-                                            placeholder = "0.000 .. 0.999"
-                                        />
-                                    </div>
-                                </div>
-                            })
-                        } else {
-                            Either::Left(view!{ <div></div> })
-                        }
-                    }
-                </div>
-            })
-        } else {
-            Either::Left(view! { <div></div> })
-        }
+    let reset_draft = move || {
+        editing_interface.set(None);
+        draft.set(UserNetworkInterface::default());
     };
     
     view! {
         <div class="is-flex is-align-items-center">
             <div class="is-flex is-align-items-stretch">
                 <UserInput
-                    getter = interface_name_getter.into()
-                    setter = interface_name_setter.into()
+                    getter = interface_name_getter
+                    setter = interface_name_setter
                     validator = name_validator
                     label = "Name"
                     placeholder = "eth0"
                 />
-                <div class="field is-align-items-top ml-4">
+                <div class="field ml-4">
                     <label class="label">Type</label>
-                    <div class="control mt-4">
-                        <label class="radio">
-                            <input 
-                                type="radio"
-                                name="interfaceType"
-                                checked = move || {
-                                    matches!(getter_type.get(), InterfaceKind::Ethernet)
-                                }
-                                on:click = move |_| {
-                                    setter_type.set(InterfaceKind::Ethernet);
-                                }/>
-                            " Ethernet "
-                        </label>
-                        <label class="radio">
-                            <input 
-                                type="radio" 
-                                name="interfaceType"
-                                checked = move || {
-                                    matches!(getter_type.get(), InterfaceKind::Can)
-                                }
-                                on:click = move |_| {
-                                    setter_type.set(InterfaceKind::Can)
-                                }
+                    <div class="field has-addons">
+                        <p class="control">
+                            <SimpleButton
+                                text="Ethernet"
+                                color=move || if matches!(getter_type.get(), InterfaceKind::Ethernet) { ButtonColor::Primary } else { ButtonColor::Light }
+                                on_action=move || setter_type.set(InterfaceKind::Ethernet)
                             />
-                            " CAN "
-                        </label>
-                        <label class="radio">
-                            <input
-                                type="radio"
-                                name="interfaceType"
-                                checked = move || {
-                                    matches!(getter_type.get(), InterfaceKind::Vcan)
-                                }
-                                on:click = move |_| {
-                                    setter_type.set(InterfaceKind::Vcan)
-                                }
+                        </p>
+                        <p class="control">
+                            <SimpleButton
+                                text="CAN"
+                                color=move || if matches!(getter_type.get(), InterfaceKind::Can) { ButtonColor::Primary } else { ButtonColor::Light }
+                                on_action=move || setter_type.set(InterfaceKind::Can)
                             />
-                            " VCAN "
-                        </label>
+                        </p>
+                        <p class="control">
+                            <SimpleButton
+                                text="VCAN"
+                                color=move || if matches!(getter_type.get(), InterfaceKind::Vcan) { ButtonColor::Primary } else { ButtonColor::Light }
+                                on_action=move || setter_type.set(InterfaceKind::Vcan)
+                            />
+                        </p>
                     </div>
                 </div>
             </div>
-            <div class="ml-4">
+            <div class="ml-4 is-flex is-align-items-flex-end">
                 <IconButton
-                    icon = FontAwesomeIcon::Plus
+                    icon = Signal::derive(move || if editing_interface.get().is_some() { FontAwesomeIcon::Save } else { FontAwesomeIcon::Plus })
                     color = ButtonColor::Success
                     size = ButtonSize::Normal
                     state = button_state
-                    label = "Add network interface"
+                    label = Signal::derive(move || if editing_interface.get().is_some() { "Save network interface".to_string() } else { "Add network interface".to_string() })
                     show_label = true
                     on_action = move || {
-                        if let UserInputValue::Right(value) = interface_name_getter.get_untracked()
-                        && let Ok(name) = NetworkInterfaceName::try_from(value) {
-                            let configuration = match getter_type.get() {
-                                InterfaceKind::Ethernet => {
-                                    NetworkInterfaceConfiguration::Ethernet
-                                }
-                                InterfaceKind::Can => {
-                                    let sample_point = sample_point_getter.get().right().unwrap();
-                                    let data_sample_point = data_sample_point_getter.get().right().unwrap();
-                                    let bitrate = bitrate_getter.get().right().unwrap();
-                                    let data_bitrate = data_bitrate_getter.get().right().unwrap();
-
-                                    NetworkInterfaceConfiguration::Can {
-                                        bitrate: bitrate.parse::<u32>().unwrap() * 1000,
-                                        sample_point: CanSamplePoint::try_from(sample_point.parse::<f32>().unwrap()).unwrap(),
-                                        fd: can_fd_getter_type.get(),
-                                        data_bitrate: data_bitrate.parse::<u32>().unwrap() * 1000,
-                                        data_sample_point: CanSamplePoint::try_from(data_sample_point.parse::<f32>().unwrap()).unwrap(),
-                                    }
-                                }
-                                InterfaceKind::Vcan => {
-                                    NetworkInterfaceConfiguration::Vcan
-                                }
-                            };
-                            let configuration = UserNetworkInterfaceConfiguration::from(configuration);
-                            on_action(name, configuration);
-                            interface_name_setter.set(UserInputValue::Right(String::new()));
+                        if can_add()
+                            && let Ok(interface) = NetworkInterfaceDescriptor::try_from(draft.get_untracked()) {
+                            on_action(UserNetworkInterface::from(interface));
+                            reset_draft();
                         }
                     }
                 />
+                <Show when=move || editing_interface.get().is_some()>
+                    <div class="ml-2">
+                        <IconButton
+                            icon = FontAwesomeIcon::XMark
+                            color = ButtonColor::Light
+                            size = ButtonSize::Normal
+                            state = ButtonState::Enabled
+                            label = "Cancel"
+                            show_label = true
+                            on_action = move || reset_draft()
+                        />
+                    </div>
+                </Show>
             </div>
         </div>
-        {
-            can_fd_view
-        }
-        <td class="is-narrow" style="text-align: center">
-        </td>
+        <Show when=move || getter_type.get() == InterfaceKind::Can>
+            <CanView draft />
+        </Show>
+    }
+}
+
+#[component]
+fn CanView(draft: RwSignal<UserNetworkInterface>) -> impl IntoView {
+
+    let (bitrate_getter, bitrate_setter) = create_slice(
+        draft,
+        |input| input.bitrate.clone(),
+        |input, value| input.bitrate = value
+    );
+    let (sample_point_getter, sample_point_setter) = create_slice(
+        draft,
+        |input| input.sample_point.clone(),
+        |input, value| input.sample_point = value
+    );
+    let (data_bitrate_getter, data_bitrate_setter) = create_slice(
+        draft,
+        |input| input.data_bitrate.clone(),
+        |input, value| input.data_bitrate = value
+    );
+    let (data_sample_point_getter, data_sample_point_setter) = create_slice(
+        draft,
+        |input| input.data_sample_point.clone(),
+        |input, value| input.data_sample_point = value
+    );
+
+    let (can_fd_getter_type, can_fd_setter_type) = create_slice(
+        draft,
+        |input| input.fd,
+        |input, value| input.fd = value
+    );
+
+    view! {
+        <div class="is-flex is-align-items-center mb-3">
+            <div class="mr-3">
+                <UserInput
+                    getter = bitrate_getter
+                    setter = bitrate_setter
+                    validator = bitrate_validator
+                    input_type = InputType::Number
+                    min=0.0
+                    label = "Bitrate (kb/s)"
+                    placeholder = "500"
+                />
+            </div>
+            <div class="mr-3">
+                <UserInput
+                    getter = sample_point_getter
+                    setter = sample_point_setter
+                    validator = sample_points_validator
+                    input_type = InputType::Number
+                    min=0.0
+                    max=0.999
+                    step=0.001
+                    label = "Sample Point"
+                    placeholder = "0.000 .. 0.999"
+                />
+            </div>
+            <p class="mr-3">
+                <Toggle
+                    is_active=can_fd_getter_type
+                    on_action=move || can_fd_setter_type.set(!can_fd_getter_type.get())
+                    right_text="CAN FD"
+                />
+            </p>
+
+            <Show when=move  || can_fd_getter_type.get()>
+                <CanFDView
+                    data_bitrate_getter
+                    data_bitrate_setter
+                    data_sample_point_getter
+                    data_sample_point_setter
+                />
+            </Show>
+        </div>
+    }
+}
+
+#[component]
+fn CanFDView(
+    data_bitrate_getter: Signal<UserInputValue>,
+    data_bitrate_setter: SignalSetter<UserInputValue>,
+    data_sample_point_getter: Signal<UserInputValue>,
+    data_sample_point_setter: SignalSetter<UserInputValue>,
+) -> impl IntoView {
+    view! {
+        <div class="is-flex">
+            <div class="mr-3">
+                <UserInput
+                    getter = data_bitrate_getter
+                    setter = data_bitrate_setter
+                    validator = bitrate_validator
+                    input_type = InputType::Number
+                    min=0.0
+                    label = "Data Bitrate (kb/s)"
+                    placeholder = "1000"
+                />
+            </div>
+            <div>
+                <UserInput
+                    getter = data_sample_point_getter
+                    setter = data_sample_point_setter
+                    validator = sample_points_validator
+                    input_type = InputType::Number
+                    min=0.0
+                    max=0.999
+                    step=0.001
+                    label = "Data Sample Point"
+                    placeholder = "0.000 .. 0.999"
+                />
+            </div>
+        </div>
     }
 }
 
 fn bitrate_validator(input: String) -> UserInputValue {
-    match input.parse::<u32>() {
-        Ok(_bitrate) => {
-            UserInputValue::Right(input)
-        }
-        Err(_cause) => {
-            UserInputValue::Both("Could not parse String into u32.".to_string(), input)
-        }
+    match parse_bitrate(&input) {
+        Ok(_) => UserInputValue::Right(input),
+        Err(_) => UserInputValue::Both("Enter a valid bitrate in kb/s.".to_string(), input),
     }
 }
 
 fn sample_points_validator(input: String) -> UserInputValue {
-    let sample_point_parsed = input.parse::<f32>();
-    match sample_point_parsed {
-        Ok(sample_point) => {
-            if (0.0..1.0).contains(&sample_point) {
-                match CanSamplePoint::try_from(sample_point) {
-                    Ok(_can_sample_point) => {
-                        UserInputValue::Right(input)
-                    }
-                    Err(_cause) => {
-                        UserInputValue::Both("Not a valid sample point.".to_string(), input)
-                    }
-                }
-            } else {
-                UserInputValue::Both("Range must be between 0.000 and 0.999.".to_string(), input)
-            }
-        }
-        Err(_cause) => {
-            UserInputValue::Both("Range must be between 0.000 and 0.999.".to_string(), input)
-        }
+    match parse_sample_point(&input) {
+        Ok(_) => UserInputValue::Right(input),
+        Err(_) => UserInputValue::Both("Range must be between 0.000 and 0.999.".to_string(), input),
     }
 }
-
-#[derive(Clone, PartialEq, Eq)]
-enum InterfaceKind {
-    Ethernet,
-    Can,
-    Vcan,
-}
-
 
 #[cfg(test)]
 mod test {

@@ -3,7 +3,7 @@ use leptos::reactive::wrappers::write::SignalSetter;
 use web_sys::KeyboardEvent;
 use crate::inputs::{InputType, UserInputValidator, UserInputValue};
 
-use crate::NON_BREAKING_SPACE;
+use crate::{user_input_to_string, NON_BREAKING_SPACE};
 
 const INPUT_VALIDATION_DEBOUNCE_MS: f64 = 300.0;
 
@@ -16,6 +16,9 @@ pub fn UserInput<A>(
     #[prop(into)] placeholder: Signal<String>,
     #[prop(into, default=Signal::from(None))] description: Signal<Option<String>>,
     #[prop(default=InputType::Text)] input_type: InputType,
+    #[prop(optional)] min: Option<f64>,
+    #[prop(optional)] max: Option<f64>,
+    #[prop(optional)] step: Option<f64>,
     #[prop(optional)] add_on: Option<ViewFn>,
     #[prop(optional)] on_enter: Option<Callback<()>>,
     #[prop(into, default=Signal::from(String::from(NON_BREAKING_SPACE)))] empty_help_text: Signal<String>,
@@ -29,11 +32,7 @@ where A: UserInputValidator + Clone + Send + Sync + 'static {
     };
 
     let value_text = move || {
-        getter.with(|input| match input {
-            UserInputValue::Left(_) => String::new(),
-            UserInputValue::Right(value) => value.to_owned(),
-            UserInputValue::Both(_, value) => value.to_owned(),
-        })
+        getter.with(|input| user_input_to_string(input.to_owned()))
     };
 
     let help_text = move || {
@@ -87,6 +86,9 @@ where A: UserInputValidator + Clone + Send + Sync + 'static {
                     <input
                         class="input"
                         type=input_type.as_html_type()
+                        min=min
+                        max=max
+                        step=step
                         aria-label=move || aria_label.get()
                         placeholder=move || placeholder.get()
                         prop:value={ value_text }

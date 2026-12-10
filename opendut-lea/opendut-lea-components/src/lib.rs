@@ -29,7 +29,7 @@ pub use inputs::user_input::UserInput;
 pub use inputs::user_select::{SelectionOption, UserSelect};
 pub use inputs::user_textarea::UserTextarea;
 pub use inputs::vector_user_input::VectorUserInput;
-pub use inputs::{InputType, UserInputError, UserInputValue};
+pub use inputs::{InputType, UserInputError, UserInputValue, user_input_to_string};
 pub use loading_spinner::LoadingSpinner;
 pub use messages::info_message::InfoMessage;
 pub use messages::warning_message::WarningMessage;
@@ -91,6 +91,7 @@ pub enum FontAwesomeIcon {
     Dashboard,
     Downloads,
     Duplicate,
+    Edit,
     EllipsisVertical,
     Email,
     ExternalLink,
@@ -131,6 +132,7 @@ impl FontAwesomeIcon {
             FontAwesomeIcon::Dashboard => "fa-solid fa-gauge-high",
             FontAwesomeIcon::Downloads => "fa-solid fa-download",
             FontAwesomeIcon::Duplicate => "fa-solid fa-clone",
+            FontAwesomeIcon::Edit => "fa-solid fa-pen",
             FontAwesomeIcon::EllipsisVertical => "fa-solid fa-ellipsis-vertical",
             FontAwesomeIcon::Email => "fa-regular fa-envelope",
             FontAwesomeIcon::ExternalLink => "fa-solid fa-arrow-up-right-from-square",
@@ -173,19 +175,22 @@ impl ButtonState {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 #[allow(dead_code)]
 pub enum ButtonColor {
+    #[default]
+    White,
     None,
     Danger,
     Info,
+    InfoLight,
     Light,
     Link,
     Primary,
     Success,
     TextDanger,
+    TextLink,
     Warning,
-    White,
 }
 
 impl ButtonColor {
@@ -195,22 +200,25 @@ impl ButtonColor {
             ButtonColor::None => "is-text",
             ButtonColor::Danger => "is-danger",
             ButtonColor::Info => "is-info",
+            ButtonColor::InfoLight => "is-info is-light",
             ButtonColor::Light => "is-light",
             ButtonColor::Link => "is-link",
             ButtonColor::Primary => "is-primary",
             ButtonColor::Success => "is-success",
             ButtonColor::TextDanger => "is-white has-text-danger",
+            ButtonColor::TextLink => "is-white has-text-link",
             ButtonColor::Warning => "is-warning",
             ButtonColor::White => "is-white",
         }
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 #[allow(dead_code)]
 pub enum ButtonSize {
-    Small,
+    #[default]
     Normal,
+    Small,
     Medium,
     Large,
 }

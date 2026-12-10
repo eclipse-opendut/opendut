@@ -1,3 +1,10 @@
 .is-divider {
   border-top: 1px solid $border;
+
+  &.is-vertical {
+    border-top: 0;
+    border-left: 1px solid $border;
+    align-self: stretch;
+    flex-shrink: 0;
+  }
 }

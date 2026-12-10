@@ -4,8 +4,8 @@ use crate::{ButtonColor, ButtonState};
 #[component]
 pub fn SimpleButton<A>(
     #[prop(into)] text: Signal<String>,
-    #[prop(into)] color: Signal<ButtonColor>,
-    #[prop(into)] state: Signal<ButtonState>,
+    #[prop(into, optional)] color: Signal<ButtonColor>,
+    #[prop(into, optional)] state: Signal<ButtonState>,
     on_action: A,
 ) -> impl IntoView
 where A: Fn() + 'static {
