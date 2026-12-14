@@ -1,6 +1,6 @@
 # Operator Manual
 
-Learn how to use openDuT and its individual components.
+Learn how to deploy, configure, and operate an openDuT installation.
 
 ## Chapters
 
