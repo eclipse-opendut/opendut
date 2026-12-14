@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use leptos::prelude::*;
-use opendut_lea_components::{use_toaster, ButtonColor, ButtonSize, ButtonState, ConfirmationButton, FontAwesomeIcon, Toast, user_input_to_string};
+use opendut_lea_components::{ButtonColor, ButtonSize, ButtonState, ConfirmationButton, FontAwesomeIcon, user_input_to_string};
+use opendut_lea_components::tooltip::{Tooltip, TooltipDirection};
 use opendut_model::util::net::NetworkInterfaceId;
 use crate::peers::configurator::types::network::UserNetworkInterface;
 use crate::peers::configurator::types::UserPeerDescriptor;
@@ -13,83 +14,97 @@ pub fn DeleteNetworkInterfaceButton(
     editing_interface: RwSignal<Option<NetworkInterfaceId>>,
 ) -> impl IntoView {
 
-    let toaster = use_toaster();
-
     let devices = create_read_slice(user_peer_descriptor,
         |peer_configuration| {
             Clone::clone(&peer_configuration.devices)
         }
     );
 
-    let interfaces_used_by_a_device = move || {
+    let devices_using_interface = Signal::derive(move || {
         devices.with(|devices| {
             devices.iter()
                 .cloned()
-                .flat_map(|device_configuration| device_configuration.get_untracked().interface)
+                .filter(|device| device.get().interface == Some(id))
+                .map(|device| {
+                    let device = device.get();
+                    let name = user_input_to_string(device.name);
+                    if name.is_empty() {
+                        device.id.to_string()
+                    } else {
+                        name
+                    }
+                })
                 .collect::<Vec<_>>()
         })
-    };
+    });
+
+    let button_state = Signal::derive(move || {
+        if devices_using_interface.with(|devices| devices.is_empty()) {
+            ButtonState::Enabled
+        } else {
+            ButtonState::Disabled
+        }
+    });
 
     let (interfaces_getter, interfaces_setter) = create_slice(user_peer_descriptor,
         |user_peer_descriptor| {
             Clone::clone(&user_peer_descriptor.network.network_interfaces)
         },
-        |user_peer_descriptor, value| { 
+        |user_peer_descriptor, value| {
             user_peer_descriptor.network.network_interfaces = value
         }
     );
 
-    let deletion_failed_action = Action::new(move |interface_to_delete: &NetworkInterfaceId| {
-        let toaster = Arc::clone(&toaster);
-        let devices_with_interface = devices.get_untracked().into_iter()
-            .filter(|device| {
-                device.get_untracked().interface == Some(*interface_to_delete)
-            })
-            .map(|device| {
-                let device = device.get_untracked();
-                let name = user_input_to_string(device.name);
-                if name.is_empty() {
-                    device.id.to_string()
-                } else {
-                    name
-                }
-            })
-            .collect::<Vec<_>>();
-        async move {
-            toaster.toast(
-                Toast::builder()
-                    .simple(format!("Network interface could not be deleted due to it being used in following devices: {}", devices_with_interface.join(", ")))
-                    .error(),
-            )
-        }
-    });
-    
     let on_confirm = move || {
-        if interfaces_used_by_a_device().contains(&id) {
-            deletion_failed_action.dispatch(id);
-        } else {
-            let remaining_interfaces = interfaces_getter.with_untracked(|interfaces| {
-                interfaces.iter()
-                    .filter(|&interface| id != interface.get_untracked().id)
-                    .cloned()
-                    .collect::<Vec<_>>()
-            });
-            interfaces_setter.set(remaining_interfaces);
-            if editing_interface.get_untracked() == Some(id) {
-                editing_interface.set(None);
-                draft.set(UserNetworkInterface::default());
-            }
+        if devices_using_interface.with_untracked(|devices| !devices.is_empty()) {
+            return;
+        }
+        let remaining_interfaces = interfaces_getter.with_untracked(|interfaces| {
+            interfaces.iter()
+                .filter(|&interface| id != interface.get_untracked().id)
+                .cloned()
+                .collect::<Vec<_>>()
+        });
+        interfaces_setter.set(remaining_interfaces);
+        if editing_interface.get_untracked() == Some(id) {
+            editing_interface.set(None);
+            draft.set(UserNetworkInterface::default());
         }
     };
-    
+
+    let hide_tooltip = Signal::derive(move || {
+        !matches!(button_state.get(), ButtonState::Disabled)
+    });
+
+    let tooltip_content = Arc::new(move || {
+        let device_names = devices_using_interface.get();
+        view! {
+            <div class="content">
+                <p>"Network interface can not be deleted while it is used by a device."</p>
+                { (!device_names.is_empty()).then(|| view! {
+                    <p>"Usage:"</p>
+                    <ul>
+                        { device_names.into_iter().map(|name| view! { <li>{ name }</li> }).collect_view() }
+                    </ul>
+                }) }
+            </div>
+        }.into_any()
+    });
+
     view! {
-        <ConfirmationButton
-            icon=FontAwesomeIcon::TrashCan
-            color=ButtonColor::TextDanger
-            size=ButtonSize::Normal
-            state=ButtonState::Enabled
-            label="Remove Network Interface?"
-            on_confirm
-        />
+        <Tooltip
+            text=tooltip_content
+            direction=TooltipDirection::Right
+            is_hidden=hide_tooltip
+        >
+            <ConfirmationButton
+                icon=FontAwesomeIcon::TrashCan
+                color=ButtonColor::TextDanger
+                size=ButtonSize::Normal
+                state=button_state
+                label="Remove Network Interface?"
+                on_confirm
+            />
+        </Tooltip>
     }
 }
