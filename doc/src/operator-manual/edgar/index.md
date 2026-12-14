@@ -1,5 +1,8 @@
 # EDGAR
 
-EDGAR hooks your DuT up to openDuT. It is a program to be installed on a Linux host, which is placed next to your ECU. A single-board computer, like a Raspberry Pi, is good enough for this purpose.
+EDGAR is the edge agent running on peer devices. This chapter covers operating and troubleshooting EDGAR.
 
-Within openDuT, EDGAR is a *Peer* in the network.
+## Chapters
+
+- **[Running EDGAR in Docker](docker.md)** — How to run EDGAR experimentally in a Docker container.
+- **[Troubleshooting](troubleshooting.md)** — Diagnosing and fixing common EDGAR issues.

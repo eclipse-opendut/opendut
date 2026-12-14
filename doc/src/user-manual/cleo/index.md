@@ -1,4 +1,4 @@
-# User Manual for CLEO
+# CLEO
 
 CLEO is a CLI tool to create/read/update/delete resources in CARL.
 
