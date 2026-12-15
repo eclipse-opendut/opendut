@@ -7,7 +7,8 @@ This directory contains the Nixpkgs overlays, packages, NixOS modules, and host 
 - `pkgs/` — Package definitions (`opendut-edgar`, `opendut-cannelloni`, and Raspberry Pi SD card image targets).
 - `overlays/` — `overlays.opendut` exposing `pkgs.opendut.edgar` and `pkgs.opendut.cannelloni`.
 - `modules/nixos/opendut/` — `nixosModules.opendut` providing options for EDGAR, CAN, and Raspberry Pi hardware/hats.
-- `hosts/` — Reference NixOS host configurations (`opendut-pi-1`, `opendut-pi-2`) based on `hosts/opendut-pi-base`.
+- `modules/nixos/opendut-pi-base/` — `nixosModules.opendut-pi-base` providing shared aarch64 SD-card defaults and importing `nixosModules.opendut`.
+- `hosts/` — Reference NixOS host configurations (`opendut-pi-1`, `opendut-pi-2`) and their shared access settings.
 
 ---
 
@@ -57,7 +58,7 @@ sudo eject /dev/sdX
 
 ## Minimal Example: Creating Your Own Raspberry Pi Image
 
-You can consume this repository's flake outputs (`nixosModules.opendut` and `overlays.opendut`) in your own `flake.nix` to build a custom Raspberry Pi SD card image:
+You can use `nixosModules.opendut-pi-base` in your own `flake.nix` to build a custom Raspberry Pi SD card image. The base imports the openDuT modules and overlay, assumes an aarch64 ext4 root filesystem labelled `NIXOS_SD`, and enables SSH, but does **not** configure accounts or authorized keys. Each derived configuration must provide its own administrator access before booting. The existing inventory hosts use the keys in `hosts/access.nix`; these are not part of the reusable base.
 
 ```nix
 {
@@ -84,7 +85,7 @@ You can consume this repository's flake outputs (`nixosModules.opendut` and `ove
         inherit system;
         modules = [
           nixos-hardware.nixosModules.raspberry-pi-4
-          opendut.nixosModules.opendut
+          opendut.nixosModules.opendut-pi-base
           ({ modulesPath, ... }: {
             imports = [
               (modulesPath + "/installer/sd-card/sd-image-aarch64.nix")
@@ -92,10 +93,6 @@ You can consume this repository's flake outputs (`nixosModules.opendut` and `ove
 
             system.stateVersion = "26.11";
             networking.hostName = "my-opendut-pi";
-
-            nixpkgs.overlays = [
-              opendut.overlays.opendut
-            ];
 
             opendut = {
               edgar.enable = true;
@@ -128,10 +125,10 @@ You can consume this repository's flake outputs (`nixosModules.opendut` and `ove
 }
 ```
 
-Build the custom image with:
+Build the custom image with a local EDGAR distribution available at the path described above:
 
 ```bash
-nix build .#packages.aarch64-linux.my-opendut-pi-sd-image
+nix build --impure .#packages.aarch64-linux.my-opendut-pi-sd-image
 ```
 
 ---

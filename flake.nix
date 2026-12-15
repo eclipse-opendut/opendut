@@ -20,6 +20,7 @@
     {
       overlays = import ./.ci/nix/overlays { inherit inputs; };
       nixosModules.opendut = import ./.ci/nix/modules/nixos/opendut;
+      nixosModules.opendut-pi-base = import ./.ci/nix/modules/nixos/opendut-pi-base { inherit inputs; };
       nixosConfigurations = import ./.ci/nix/hosts { inherit inputs; };
     }
     // inputs.flake-utils.lib.eachDefaultSystem (
@@ -43,6 +44,11 @@
           ];
         };
         formatter = pkgs.nixfmt-rfc-style;
+      }
+      // inputs.nixpkgs.lib.optionalAttrs (builtins.elem system [
+        "x86_64-linux"
+        "aarch64-linux"
+      ]) {
         packages = import ./.ci/nix/pkgs { inherit pkgs inputs; };
       }
     );

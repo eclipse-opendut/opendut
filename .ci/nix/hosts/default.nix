@@ -10,11 +10,11 @@ let
         inherit inputs vars;
       };
       modules = [
-        inputs.self.nixosModules.opendut
+        inputs.self.nixosModules.opendut-pi-base
+        ./access.nix
         {
-          imports = [
-            ./opendut-pi-base
-          ];
+          networking.hostName = vars.hostname;
+          system.stateVersion = "26.11";
 
           opendut = {
             edgar.enable = true;

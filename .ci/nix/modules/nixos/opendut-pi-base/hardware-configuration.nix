@@ -18,8 +18,8 @@
   boot.extraModulePackages = [ ];
 
   fileSystems."/" = {
-    device = "/dev/disk/by-label/NIXOS_SD";
-    fsType = "ext4";
+    device = lib.mkDefault "/dev/disk/by-label/NIXOS_SD";
+    fsType = lib.mkDefault "ext4";
   };
 
   swapDevices = [ ];
