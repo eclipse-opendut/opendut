@@ -12,10 +12,6 @@
 }
 
 .dut-menu {
-  display: none;
-}
-
-.dut-menu.is-active {
   @extend .menu, .card;
   display: flex;
   flex-direction: column;
@@ -26,14 +22,23 @@
   bottom: 0;
   z-index: 10;
   border-radius: 0;
+  visibility: hidden;
+  transition: transform 0.2s ease-in-out, visibility 0.2s ease-in-out;
 }
 
-.dut-menu.is-active.is-left {
+.dut-menu.is-left {
   left: 0;
+  transform: translateX(-100%);
 }
 
-.dut-menu.is-active.is-right {
+.dut-menu.is-right {
   right: 0;
+  transform: translateX(100%);
+}
+
+.dut-menu.is-active {
+  visibility: visible;
+  transform: translateX(0);
 }
 
 .dut-menu-list {
