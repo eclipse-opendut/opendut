@@ -28,7 +28,6 @@
       let
         pkgs = import inputs.nixpkgs {
           inherit system;
-          config.allowUnfree = true;
           overlays = [ (import inputs.rust-overlay) ];
         };
         craneLib = (inputs.crane.mkLib pkgs).overrideToolchain (

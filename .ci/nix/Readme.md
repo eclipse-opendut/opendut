@@ -2,6 +2,8 @@
 
 This directory contains the Nixpkgs overlays, packages, NixOS modules, and host configurations for building openDuT systems (such as Raspberry Pi SD card images with EDGAR and CAN support).
 
+For the rationale and tradeoffs behind these configurations, see [design decisions](doc/design-decisions.md).
+
 ## Structure
 
 - `pkgs/` — Package definitions (`opendut-edgar`, `opendut-cannelloni`, and Raspberry Pi SD card image targets).
