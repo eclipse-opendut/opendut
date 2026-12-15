@@ -71,7 +71,6 @@
           isNormalUser = true;
           extraGroups = [ "wheel" ];
           home = "/home/nixos";
-          hashedPassword = "$6$I0EFYeO.JFbxyVlg$o0NcSTYFEwD.ehAuWd0WNef4/Z75DU3X0kFUL13CV64AcuUqcNJ.HERURJVpitBSUOXG9xJvt1yDGLyTz0X34/";
           openssh.authorizedKeys.keys = sshAuthorizedKeys;
         };
         root = {
