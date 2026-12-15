@@ -84,41 +84,21 @@ in
       else
         throw "Unsupported Waveshare CAN HAT model: ${cfg.model}";
 
-    # Ensure spi0 (spi_bcm2835) probes before spi1 (spi_bcm2835aux) so that
-    # can0 is deterministically assigned to spi0.0 and can1 to spi1.0 across reboots.
-    boot.extraModprobeConfig = lib.mkIf (cfg.model == "mcp251xfd") ''
-      softdep spi_bcm2835aux pre: spi_bcm2835
-    '';
-
     # Enable systemd-networkd to manage network and CAN interfaces
     networking.useNetworkd = true;
     systemd.network.enable = true;
 
-    systemd.network.links = lib.mkIf (cfg.model == "mcp251xfd") {
-      "10-can0" = {
-        matchConfig = {
-          Path = "platform-fe204000.spi"; # spi0.0
-          Type = "can";
-        };
-        extraConfig = ''
-          AlternativeName = can-spi0
-        '';
-      };
-      "10-can1" = {
-        matchConfig = {
-          Path = "platform-fe215080.spi"; # spi1.0
-          Type = "can";
-        };
-        extraConfig = ''
-          AlternativeName = can-spi1
-        '';
-      };
-    };
+    # Match the SPI device, including its chip select, instead of its probe-order name.
+    services.udev.extraRules = ''
+      ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="280", KERNELS=="spi0.0", NAME="can-port0"
+      ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="280", KERNELS=="${if cfg.model == "mcp251xfd" then "spi1.0" else "spi0.1"}", NAME="can-port1"
+      SUBSYSTEM=="spidev", KERNEL=="spidev0.0", GROUP="spi", MODE="0660"
+    '';
 
-    # Automatically configure and bring up can0 and can1 in Classic CAN 2.0 mode
+    # Automatically configure and bring up both ports in Classic CAN 2.0 mode
     systemd.network.networks = {
-      "80-can0" = {
-        matchConfig.Name = "can0";
+      "80-can-port0" = {
+        matchConfig.Name = "can-port0";
         canConfig = {
           BitRate = "500K";
           FDMode = false;
@@ -127,8 +107,8 @@ in
         linkConfig.RequiredForOnline = false;
       };
 
-      "80-can1" = {
-        matchConfig.Name = "can1";
+      "80-can-port1" = {
+        matchConfig.Name = "can-port1";
         canConfig = {
           BitRate = "500K";
           FDMode = false;
@@ -139,9 +119,6 @@ in
     };
 
     users.groups.spi = { };
-    services.udev.extraRules = ''
-      SUBSYSTEM=="spidev", KERNEL=="spidev0.0", GROUP="spi", MODE="0660"
-    '';
 
     environment.systemPackages = with pkgs; [
       can-utils
