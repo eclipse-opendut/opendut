@@ -88,7 +88,8 @@ in
     networking.useNetworkd = true;
     systemd.network.enable = true;
 
-    # Match the SPI device, including its chip select, instead of its probe-order name.
+    # Match the SPI device and chip select rather than the probe-order name.
+    # Avoid kernel-assigned names like can0, which can race with interface renaming.
     services.udev.extraRules = ''
       ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="280", KERNELS=="spi0.0", NAME="can-port0"
       ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="280", KERNELS=="${if cfg.model == "mcp251xfd" then "spi1.0" else "spi0.1"}", NAME="can-port1"
