@@ -1,0 +1,25 @@
+name: Check release version
+description: Check that the release tag matches the Cargo workspace version, except for canary tags
+runs:
+  using: "composite"
+  steps:
+    - name: Check release tag against workspace version
+      shell: bash
+      run: |
+        case "$GITHUB_REF" in
+          refs/tags/canary|refs/tags/canary-*)
+            echo "Canary tag; skipping version check."
+            exit 0
+            ;;
+          refs/tags/*) ;;
+          *)
+            echo "::error::Release workflow must run on a tag."
+            exit 1
+            ;;
+        esac
+
+        VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+        if [[ "$GITHUB_REF" != "refs/tags/v$VERSION" ]]; then
+          echo "::error::Tag '$GITHUB_REF_NAME' does not match Cargo.toml workspace version '$VERSION' (expected 'v$VERSION')."
+          exit 1
+        fi

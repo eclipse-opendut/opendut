@@ -21,37 +21,53 @@ env:
 # OPENDUT_GH_RUNNER_LARGE: runner labels for large jobs
 
 jobs:
+  check-version:
+    runs-on: "${{ fromJson(vars.OPENDUT_GH_RUNNER_SMALL || '[\"ubuntu-latest\"]') }}"
+    steps:
+    - name: Checkout Sources
+      uses: actions/checkout@44c2b7a8a4ea60a981eaca3cf939b5f4305c123b #4.1.5
+
+    - name: Check release tag against workspace version
+      uses: ./.github/actions/check-release-version
+
   legal:
+    needs: [ check-version ]
     uses: ./.github/workflows/job-legal.yaml
     with:
       runs-on: "${{ vars.OPENDUT_GH_RUNNER_SMALL || '[\"ubuntu-latest\"]' }}"
 
   generate-sbom:
+    needs: [ check-version ]
     uses: ./.github/workflows/job-sbom.yaml
     with:
       runs-on: "${{ vars.OPENDUT_GH_RUNNER_SMALL || '[\"ubuntu-latest\"]' }}"
 
   test:
+    needs: [ check-version ]
     uses: ./.github/workflows/job-test.yaml
     with:
       runs-on: "${{ vars.OPENDUT_GH_RUNNER_LARGE || '[\"ubuntu-latest\"]' }}"
 
   build-carl:
+    needs: [ check-version ]
     uses: ./.github/workflows/job-build-carl.yaml
     with:
       runs-on: "${{ vars.OPENDUT_GH_RUNNER_LARGE || '[\"ubuntu-latest\"]' }}"
 
   build-cleo:
+    needs: [ check-version ]
     uses: ./.github/workflows/job-build-cleo.yaml
     with:
       runs-on: "${{ vars.OPENDUT_GH_RUNNER_LARGE || '[\"ubuntu-latest\"]' }}"
 
   build-edgar:
+    needs: [ check-version ]
     uses: ./.github/workflows/job-build-edgar.yaml
     with:
       runs-on: "${{ vars.OPENDUT_GH_RUNNER_LARGE || '[\"ubuntu-latest\"]' }}"
 
   build-lea:
+    needs: [ check-version ]
     uses: ./.github/workflows/job-build-lea.yaml
     with:
       runs-on: "${{ vars.OPENDUT_GH_RUNNER_LARGE || '[\"ubuntu-latest\"]' }}"

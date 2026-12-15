@@ -13,6 +13,8 @@ This is a checklist for the steps to take to create a release for public usage.
 * [ ] Merge PR once its checks have succeeded.
 * [ ] Tag the last commit on `main` with the respective version number in the format "v1.2.3" and push the tag.
 
+The release workflow requires the tag to match the workspace version in `Cargo.toml`, including any prerelease suffix, with a `v` prefix. Only the `canary` and `canary-*` tags are exempt.
+
 
 ## After the release
 
