@@ -5,7 +5,7 @@ linker = "arm-linux-gnueabihf-gcc"
 ci = "run --package opendut-ci --"
 cleo = "ci cleo run --"
 carl = "ci carl run --"
-edgar = "ci edgar run --"
+edgar = "ci edgar run"
 lea = "ci lea run --"
 theo = "ci theo run --"
 

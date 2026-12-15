@@ -27,7 +27,8 @@ pub struct EdgarCli {
 pub enum TaskCli {
     Distribution(crate::tasks::distribution::DistributionCli),
     Licenses(crate::tasks::licenses::LicensesCli),
-    Run(crate::tasks::run::RunCli),
+    /// Run the EDGAR Service and register it in a running CARL.
+    Run,
 
     DistributionBuild(crate::tasks::build::DistributionBuildCli),
     #[command(hide=true)]
@@ -64,7 +65,9 @@ impl EdgarCli {
                 distribution::edgar_distribution(target, &build_args)?;
             }
             TaskCli::Licenses(cli) => cli.run(PackageSelection::Single(SELF_PACKAGE.clone()))?,
-            TaskCli::Run(cli) => cli.run(SELF_PACKAGE)?,
+            TaskCli::Run => {
+                service::run()?
+            }
 
             TaskCli::DistributionNetbirdClient { target } => {
                 distribution::netbird::netbird_client_distribution(target)?;
@@ -94,6 +97,62 @@ pub mod build {
 
     pub fn build_release(target: Target, build_args: &BuildArgs) -> anyhow::Result<()> {
         crate::tasks::build::distribution_build(SELF_PACKAGE, target, build_args)
+    }
+}
+
+pub mod service {
+    use super::*;
+
+    const DEV_PEER_ID: &str = "ed9a72aa-c792-4cda-afa0-52ba2afc8539";
+
+    pub fn run() -> anyhow::Result<()> {
+        crate::tasks::run::RunCli {
+            features: vec![],
+            passthrough: vec![
+                String::from("create"),
+                String::from("peer"),
+                String::from("--id"),
+                String::from(DEV_PEER_ID),
+                String::from("--name"),
+                String::from("opendut-edgar-dev"),
+            ],
+        }
+        .run(&workspace::package::opendut_cleo)
+        .context("Failed to create development peer via CLEO.")?;
+
+        let setup_string = crate::tasks::run::RunCli {
+            features: vec![],
+            passthrough: vec![
+                String::from("generate-setup-string"),
+                String::from(DEV_PEER_ID),
+            ],
+        }
+        .run(&workspace::package::opendut_cleo)
+        .context("Failed to generate setup string via CLEO.")?;
+
+        crate::tasks::run::RunCli {
+            features: vec![],
+            passthrough: vec![
+                String::from("setup"),
+                String::from("managed"),
+                setup_string,
+            ],
+        }
+        .run(SELF_PACKAGE)
+        .context("Failed to run EDGAR setup.")?;
+
+        crate::tasks::run::RunCli {
+            features: vec![],
+            passthrough: vec![
+                String::from("service"),
+                String::from("--id"),
+                String::from(DEV_PEER_ID),
+            ],
+        }
+        .run(SELF_PACKAGE)
+        .context("Failed to run EDGAR service.")?;
+
+        Ok(())
     }
 }
 

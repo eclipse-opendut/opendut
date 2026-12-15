@@ -16,10 +16,11 @@
     cargo cleo
     ```
 
-* Run EDGAR (edge software):  
-    You cannot currently run EDGAR directly like the other applications,
-    as it's necessary to create a peer in CARL and go through `opendut-edgar setup`.  
-    To test EDGAR, see [test-environment](testenv/index.md).
+* Run EDGAR (edge software):
+    ```sh
+    cargo edgar
+    ```
+    This creates a local dev peer, runs setup in dry-run mode and starts the service.
 
 
 ## UI Development

@@ -38,7 +38,9 @@ impl TheoCli {
                 distribution::theo_distribution(target, &build_args)?;
             }
             TaskCli::Licenses(cli) => cli.run(PackageSelection::Single(SELF_PACKAGE.clone()))?,
-            TaskCli::Run(cli) => cli.run(SELF_PACKAGE)?,
+            TaskCli::Run(cli) => {
+                cli.run(SELF_PACKAGE)?;
+            }
 
             TaskCli::DistributionCopyLicenseJson(cli) => cli.run(SELF_PACKAGE)?,
             TaskCli::DistributionBundleFiles(cli) => cli.run(SELF_PACKAGE)?,

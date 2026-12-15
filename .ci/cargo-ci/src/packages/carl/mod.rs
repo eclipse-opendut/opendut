@@ -72,7 +72,7 @@ impl CarlCli {
                     .context("Error while building documentation for CARL")?;
 
                 info!("Starting CARL. You can view the web-UI at: https://localhost:8080");
-                cli.run(SELF_PACKAGE)?
+                cli.run(SELF_PACKAGE)?;
             }
 
             TaskCli::DistributionCopyDocumentation(cli) => {
@@ -408,7 +408,9 @@ fn apply_samples(name: &str, samples: &str, features: Vec<String>) -> anyhow::Re
         features,
         passthrough: vec![String::from("apply"), file.display().to_string()],
     }
-    .run(&workspace::package::opendut_cleo)
+    .run(&workspace::package::opendut_cleo)?;
+
+    Ok(())
 }
 
 fn host_viper_source(listener: std::net::TcpListener) -> anyhow::Result<()> {
