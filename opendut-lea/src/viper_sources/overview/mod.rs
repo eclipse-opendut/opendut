@@ -1,8 +1,9 @@
+use crate::components::ViperExperimentalNotice;
 use crate::api::viper::list_viper_source_descriptors;
 mod row;
 
 use leptos::prelude::*;
-use opendut_lea_components::{BasePageContainer, Breadcrumb, ButtonColor, ButtonSize, ButtonState, ErrorMessageTableRow, FontAwesomeIcon, IconButton, InfoMessage, OverviewTable, TableHeading, WarningMessage};
+use opendut_lea_components::{BasePageContainer, Breadcrumb, ButtonColor, ButtonSize, ButtonState, ErrorMessageTableRow, FontAwesomeIcon, IconButton, InfoMessage, OverviewTable, TableHeading};
 use opendut_model::viper::ViperSourceDescriptor;
 use crate::viper_sources::components::CreateViperSourceButton;
 use crate::viper_sources::overview::row::Row;
@@ -45,9 +46,7 @@ pub fn ViperSourcesOverview() -> impl IntoView {
                 </div>
             }
         >
-        <WarningMessage
-            text="VIPER is experimental and still under development. Features may change in future releases."
-        />
+        <ViperExperimentalNotice />
         <InfoMessage
             text="A Source defines where to load your source code from, for defining the test behaviour."
         />

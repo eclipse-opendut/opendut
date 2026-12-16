@@ -1,10 +1,11 @@
+use crate::components::ViperExperimentalNotice;
 mod types;
 mod components;
 mod tabs;
 
 use leptos::prelude::*;
 use leptos_router::hooks::{use_navigate, use_params_map};
-use opendut_lea_components::{BasePageContainer, Breadcrumb, ErrorMessage, LoadingSpinner, UserInputError, UserInputValue, WarningMessage};
+use opendut_lea_components::{BasePageContainer, Breadcrumb, ErrorMessage, LoadingSpinner, UserInputError, UserInputValue};
 use opendut_lea_components::tabs::{Tab, Tabs};
 use opendut_model::viper::ViperSourceId;
 use crate::api::viper::get_viper_source_descriptor;
@@ -92,9 +93,7 @@ pub fn ViperSourceConfigurator() -> impl IntoView {
             breadcrumbs=breadcrumbs
             controls=view! { <Controls user_source_descriptor /> }
         >
-            <WarningMessage
-                text="VIPER is experimental and still under development. Features may change in future releases."
-            />
+            <ViperExperimentalNotice />
             <Suspense
                 fallback=move || view! { <LoadingSpinner /> }
             >

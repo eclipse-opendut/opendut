@@ -1,8 +1,9 @@
+use crate::components::ViperExperimentalNotice;
 use crate::api::viper::{list_viper_source_descriptors, list_viper_test_descriptors};
 mod row;
 
 use leptos::prelude::*;
-use opendut_lea_components::{BasePageContainer, Breadcrumb, ButtonColor, ButtonSize, ButtonState, ErrorMessage, ErrorMessageType, ErrorMessageTableRow, ErrorText, FontAwesomeIcon, IconButton, InfoMessage, OverviewTable, TableHeading, WarningMessage};
+use opendut_lea_components::{BasePageContainer, Breadcrumb, ButtonColor, ButtonSize, ButtonState, ErrorMessage, ErrorMessageType, ErrorMessageTableRow, ErrorText, FontAwesomeIcon, IconButton, InfoMessage, OverviewTable, TableHeading};
 use opendut_model::peer::PeerDescriptor;
 use opendut_model::viper::{ViperSourceDescriptor, ViperTestRunDescriptor};
 use crate::api::peers::list_peer_descriptors;
@@ -53,9 +54,7 @@ pub fn ViperTestsOverview() -> impl IntoView {
                 </div>
             }
         >
-        <WarningMessage
-            text="VIPER is experimental and still under development. Features may change in future releases."
-        />
+        <ViperExperimentalNotice />
         <InfoMessage
             text="A VIPER Test contains the concrete configuration for how and where your test code should be executed."
         />
