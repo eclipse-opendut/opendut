@@ -2,7 +2,7 @@ use crate::api::viper::{get_viper_test_run_descriptor, get_viper_test_suite_para
 use std::collections::HashMap;
 use leptos::prelude::*;
 use leptos_router::hooks::{use_navigate, use_params_map};
-use opendut_lea_components::{BasePageContainer, Breadcrumb, ErrorMessage, ErrorText, LoadingSpinner, UserInputError, UserInputValue};
+use opendut_lea_components::{BasePageContainer, Breadcrumb, ErrorMessage, ErrorText, LoadingSpinner, UserInputError, UserInputValue, WarningMessage};
 use opendut_lea_components::tabs::{Tab, Tabs};
 use opendut_model::viper::{ViperTestId};
 use crate::api::clusters::list_cluster_descriptors;
@@ -170,6 +170,9 @@ pub fn ViperTestConfigurator() -> impl IntoView {
             breadcrumbs
             controls=view! { <Controls user_test_run_descriptor /> }
         >
+            <WarningMessage
+                text="VIPER is experimental and still under development. Features may change in future releases."
+            />
             <Suspense
                 fallback=move || view! { <LoadingSpinner /> }
             >
