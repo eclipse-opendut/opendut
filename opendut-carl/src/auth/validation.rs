@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::time::Duration;
 use jiff::{SignedDuration, Timestamp};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use serde::{Deserialize, Serialize};
@@ -21,12 +22,18 @@ pub enum ValidationError {
     Cache(String),
 }
 
-pub fn validate_token(issuer_remote_url: Url, access_token: &str, jwk: JsonWebKey, validate_expiration: bool) -> Result<CurrentUser, ValidationError> {
+pub fn validate_token(
+    issuer_remote_url: Url,
+    access_token: &str,
+    jwk: JsonWebKey,
+    validation_leeway: Duration,
+) -> Result<CurrentUser, ValidationError> {
     let mut validation = Validation::new(Algorithm::RS256);
     validation.set_issuer(&[issuer_remote_url.as_str().trim_end_matches('/')]);
     // TODO: evaluate if account audience is appropriate
     validation.set_audience(&["account".to_string()]);
-    validation.validate_exp = validate_expiration;
+    validation.validate_exp = true;
+    validation.leeway = validation_leeway.as_secs();
 
     let decoding_key = DecodingKey::from_rsa_components(&jwk.modulus, &jwk.exponent).expect("failed to create decoding key");
 
@@ -44,7 +51,14 @@ pub fn validate_token(issuer_remote_url: Url, access_token: &str, jwk: JsonWebKe
     })
 }
 
-pub async fn authorize_user(issuer_url: Url, issuer_remote_url: Url, access_token: &str, cache: CustomInMemoryCache<String, JwkCacheValue>, jwk_requester: impl JwkRequester, token_validate_expiration: bool) -> Result<CurrentUser, ValidationError> {
+pub async fn authorize_user(
+    issuer_url: Url,
+    issuer_remote_url: Url,
+    access_token: &str,
+    cache: CustomInMemoryCache<String, JwkCacheValue>,
+    jwk_requester: impl JwkRequester,
+    validation_leeway: Duration,
+) -> Result<CurrentUser, ValidationError> {
     
     // TODO:  additional DDOS prevention? token contains unknown kid -> refetch jwk, kid still unknown, malicious DDOS?, blacklist kid?
 
@@ -67,7 +81,7 @@ pub async fn authorize_user(issuer_url: Url, issuer_remote_url: Url, access_toke
         }
     };
 
-    let validate_with_remote_issuer = validate_token(issuer_remote_url, access_token, jwk.clone(), token_validate_expiration);
+    let validate_with_remote_issuer = validate_token(issuer_remote_url, access_token, jwk.clone(), validation_leeway);
     match validate_with_remote_issuer {
         Ok(user) => {
             Ok(user)
@@ -75,7 +89,7 @@ pub async fn authorize_user(issuer_url: Url, issuer_remote_url: Url, access_toke
         Err(error) => {
             // Fallback for dev/test environment
             if error.to_string().contains("InvalidIssuer") {
-                validate_token(issuer_url, access_token, jwk, token_validate_expiration)
+                validate_token(issuer_url, access_token, jwk, validation_leeway)
             } else {
                 Err(error)
             }
@@ -151,69 +165,163 @@ impl JwkRequester for Jwk {
 
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::ops::Sub;
+    use std::sync::LazyLock;
+    use std::time::Duration;
+    use googletest::assert_that;
+    use googletest::matchers::{contains_substring, eq};
     use jiff::{SignedDuration, Timestamp};
-    use googletest::{assert_that};
-    use googletest::matchers::{contains_substring};
+    use jsonwebtoken::jwk::AlgorithmParameters;
+    use jsonwebtoken::{Algorithm, EncodingKey, Header};
+    use opendut_auth::types::SCOPE_ADMIN_API;
+    use repo_path::repo_path;
     use url::Url;
-    use crate::auth::json_web_key::{JsonWebKey, JwkCacheValue, OidcJsonWebKeySet};
     use crate::auth::in_memory_cache::CustomInMemoryCache;
+    use crate::auth::json_web_key::{JsonWebKey, JwkCacheValue, OidcJsonWebKeySet};
     use crate::auth::validation::{authorize_user, JwkRequester, validate_token, ValidationError};
 
-    const KEY_ID: &str = "9RcB1okOXQ6QibEeXzAxFVym9PmBynkFe8mbh6X-DB0";
-    const TEST_TOKEN: &str = "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI5UmNCMW9rT1hRNlFpYkVlWHpBeEZWeW05UG1CeW5rRmU4bWJoNlgtREIwIn0.eyJleHAiOjE3MjE3MjUzMjgsImlhdCI6MTcyMTcyNTAyOCwiYXV0aF90aW1lIjoxNzIxNzI1MDI4LCJqdGkiOiJkNzI1ZjlkZi04OWQ5LTQwZGQtOGMzYi0yMzA2ZGUzNzkzODUiLCJpc3MiOiJodHRwczovL2tleWNsb2FrL3JlYWxtcy9vcGVuZHV0IiwiYXVkIjoiYWNjb3VudCIsInN1YiI6IjljNTBhOGU5LTRlZjYtNGE4Zi04ZDZlLWFkNjhiYjk4NGJhMSIsInR5cCI6IkJlYXJlciIsImF6cCI6Im9wZW5kdXQtbGVhLWNsaWVudCIsInNlc3Npb25fc3RhdGUiOiIzZGYxZGM5YS1jMjMzLTRiMWEtODdlYS1kMGYyOTVlMDBmNzUiLCJhY3IiOiIxIiwiYWxsb3dlZC1vcmlnaW5zIjpbIioiXSwicmVzb3VyY2VfYWNjZXNzIjp7ImFjY291bnQiOnsicm9sZXMiOlsibWFuYWdlLWFjY291bnQiLCJtYW5hZ2UtYWNjb3VudC1saW5rcyIsInZpZXctcHJvZmlsZSJdfX0sInNjb3BlIjoib3BlbmlkIGVtYWlsIHByb2ZpbGUgZ3JvdXBzIiwic2lkIjoiM2RmMWRjOWEtYzIzMy00YjFhLTg3ZWEtZDBmMjk1ZTAwZjc1IiwiZW1haWxfdmVyaWZpZWQiOmZhbHNlLCJyb2xlcyI6WyJvZmZsaW5lX2FjY2VzcyIsImRlZmF1bHQtcm9sZXMtb3BlbmR1dCIsInRlc3Ryb2xlIiwidW1hX2F1dGhvcml6YXRpb24iXSwibmFtZSI6IkZpcnN0bmFtZSBMYXN0bmFtZSIsImdyb3VwcyI6WyIvdGVzdGdyb3VwIl0sInByZWZlcnJlZF91c2VybmFtZSI6Im9wZW5kdXQiLCJnaXZlbl9uYW1lIjoiRmlyc3RuYW1lIiwiZmFtaWx5X25hbWUiOiJMYXN0bmFtZSIsImVtYWlsIjoib3BlbmR1dEBleGFtcGxlLmNvbSJ9.PLYTZ_v4GGM6YPZC_afI67eJ8U5sbV6aS2YbBDhmvNfhH-g-Sn_2NZImcPLxiz50_5pbRhhi8pnDnshbLHkxv2uEj1ltdPRmSCD4xqzlP7kDLn0kMVsBJHIeL5olj7zY8KjWJAieFH2oOZIiMiWRAsD9SAUSyr1tTNv38p6i0Pyy_Op-fDlF1zZel2adLke8j0Svb7H63OSsOTt8HES-sUIMd4VJDH3yb83OECFVBEieE3GRq_77BgtffzgXgJZAAA84ija7O-ao_raSoy1ycqykEqmdSu9X-dzw_YrjtroUBM7RS4hrI9iJ5pGwH_LESUd8L93xUX5yYEZeN-0r-g";
-    const ISSUER_URL: &str  = "https://keycloak/realms/opendut/";
-    const JWK_RAW_DATA: &str = r#"{"keys":[{"kid":"9RcB1okOXQ6QibEeXzAxFVym9PmBynkFe8mbh6X-DB0","kty":"RSA","alg":"RS256","use":"sig","n":"jJTeGo90wWqXEk4JHRlPVF5hOXViKk5qnIlwiUAyx3CfBBuwSVEKVCq73TtuG57EQFca-o01SYKGGg-yU2VyleEDKbSGBzdl2LelrUwHCdSphupnIGPJ12wU8EDBgfOh0llWpNYTrEtNjbHLaYbMZL9_a7sXOTJxC6-S9EcpyhvI0LZHjOJe_YAnkj1Wx5OKWRZhiV5_y00SQI8xHinnOKLWH86giOBBJuN5Z-Ii3xNPF8jtHLdEXNw6cbeueaeU56Rlmy9AkuGdnQzBnP4hMRVul7Poam7iDD30Rl_qfH4yO-jhDnw1Mz4JALBPToaZ3WC6oXkfoGQo0Q4wmN3oNQ","e":"AQAB","x5c":["MIICnTCCAYUCBgGQgfqpwDANBgkqhkiG9w0BAQsFADASMRAwDgYDVQQDDAdvcGVuZHV0MB4XDTI0MDcwNTA4MTgyNloXDTM0MDcwNTA4MjAwNlowEjEQMA4GA1UEAwwHb3BlbmR1dDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAIyU3hqPdMFqlxJOCR0ZT1ReYTl1YipOapyJcIlAMsdwnwQbsElRClQqu907bhuexEBXGvqNNUmChhoPslNlcpXhAym0hgc3Zdi3pa1MBwnUqYbqZyBjyddsFPBAwYHzodJZVqTWE6xLTY2xy2mGzGS/f2u7FzkycQuvkvRHKcobyNC2R4ziXv2AJ5I9VseTilkWYYlef8tNEkCPMR4p5zii1h/OoIjgQSbjeWfiIt8TTxfI7Ry3RFzcOnG3rnmnlOekZZsvQJLhnZ0MwZz+ITEVbpez6Gpu4gw99EZf6nx+Mjvo4Q58NTM+CQCwT06Gmd1guqF5H6BkKNEOMJjd6DUCAwEAATANBgkqhkiG9w0BAQsFAAOCAQEAczQGabVZrMKsJNV+eoLcCUxzLv9tYRaFbLrT5+keotgl6YYfZ3W63wY9IaZp0wT5zKdG2meifJ48173VP/8/437A+t0zCkH2kfQY9sP3EXDKVbw8LuViaoVO2w3GoanRJP8BKSAMo3voRCnd6QAPCbaTIUM2M0bRl1RADRuAZXbWM8817Sk2w0qMkSyxDJY9JNRviUQBU0V4ziro9mB+pVIMJ/Z4anNGsTNL6D9HdI3/7iBuC7SLTVh8x/Yg0mYnud8WwRePOZuxDbA65V2lL3ixB4uhjq9yuo5F76c/TuyrFFUrXXmUMn5+0/OjRhHEKBZSUJHGvvQlgkjzkOcovg=="],"x5t":"pa3zfyZhNzSUhKHXzIn5QbOuFyA","x5t#S256":"v8an46MZ8wHfjnUW2fUGl5Xh602pXEC8Lb_p7EUSATg"},{"kid":"rSPOu3JnH_GrUFiekXboNx7s4xO816XM7Hb_F8bz8Y0","kty":"RSA","alg":"RSA-OAEP","use":"enc","n":"kKo_9nNiiLcImSd5xdNFEUEaQ6BFe9j__XOdEaFNMfa0zc-lu4J6wjyDEILR5HdgzQfaRlne66z4TwiJwyoyDRz7EqB75voagmsZn9UK8CGp4h27Tz7y1doPletRV3458PWPzy4epYAgsu-yEYVXTc8OT_XnXlnNAN4z1DpI-1Kk4uFS1zvRUiUvr8kzauJbPdA7LTKMU5vw5yfjATMZL3ZlhwNLnU82xqr4zqnMdrAeQewuGEXud8-IUHotTKCuM-KwkRjLRrIxYNMyM9h8UStOXpxlc8ARwyrjWGfFVbUPNlxossSzLP223OiCEBY_SEDF8d9gsl7NkSAJdOUE6w","e":"AQAB","x5c":["MIICnTCCAYUCBgGQgfqq2jANBgkqhkiG9w0BAQsFADASMRAwDgYDVQQDDAdvcGVuZHV0MB4XDTI0MDcwNTA4MTgyN1oXDTM0MDcwNTA4MjAwN1owEjEQMA4GA1UEAwwHb3BlbmR1dDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAJCqP/ZzYoi3CJknecXTRRFBGkOgRXvY//1znRGhTTH2tM3PpbuCesI8gxCC0eR3YM0H2kZZ3uus+E8IicMqMg0c+xKge+b6GoJrGZ/VCvAhqeIdu08+8tXaD5XrUVd+OfD1j88uHqWAILLvshGFV03PDk/1515ZzQDeM9Q6SPtSpOLhUtc70VIlL6/JM2riWz3QOy0yjFOb8Ocn4wEzGS92ZYcDS51PNsaq+M6pzHawHkHsLhhF7nfPiFB6LUygrjPisJEYy0ayMWDTMjPYfFErTl6cZXPAEcMq41hnxVW1DzZcaLLEsyz9ttzoghAWP0hAxfHfYLJezZEgCXTlBOsCAwEAATANBgkqhkiG9w0BAQsFAAOCAQEAQsLO8nRuRGl5YqV0IJaX4GDunc7EGfD4Gofl5NNtG3SojISC0lmO4EyZdFsXJmmWgzFkg1aO91jdcZyIaf6qBbj+GPtoBltA0+nSAcCTDvOsmV1J1Gymxm/CJLTBGqIrLwEXDBFyFpF2W7OE7XdXby+d/mYVkpCc0fHC854w+tOLdvEr4AYD/3JNK5VWd1RLI1CeZ7nJeLbDUR5UkGGb2Na3SXaEsWWwor2L9OAY4bWq9+gIom7ihaDvXMMpMHbQ7gis8Ku5ltK80PISW/9b+G1IxKNYy+euCr9ZWiIeEcKBt0/dKSvCcfhG0mShmliETgGAfAdZu0eqqhuxATAi9A=="],"x5t":"gfshQCGXfVblp5YrHiYSlYUto90","x5t#S256":"h53Q-c8zYde1UjhjhLZB1I5Q7tjX-t9bz7lE_fV6Bbg"}]}"#;
+    const KEY_ID: &str = "test-signing-key-id";
+    const ISSUER_URL: &str = "https://keycloak/realms/opendut/";
+    pub(crate) const DEFAULT_LEEWAY: Duration = Duration::from_secs(60);
+
+    struct TestSigningKey {
+        encoding_key: EncodingKey,
+        jwk_set_json: String,
+    }
+
+    static TEST_SIGNING_KEY: LazyLock<TestSigningKey> = LazyLock::new(|| {
+        let key_pem = std::fs::read(repo_path!("resources/development/tls/insecure-development-carl.key"))
+            .expect("Failed to read development RSA key");
+        let encoding_key = EncodingKey::from_rsa_pem(&key_pem)
+            .expect("Failed to parse development RSA key");
+        let derived_jwk = jsonwebtoken::jwk::Jwk::from_encoding_key(&encoding_key, Algorithm::RS256)
+            .expect("Failed to derive JWK from RSA key");
+
+        let AlgorithmParameters::RSA(rsa_params) = derived_jwk.algorithm else {
+            panic!("Expected RSA key parameters");
+        };
+
+        let jwk = JsonWebKey {
+            alg: String::from("RS256"),
+            kty: String::from("RSA"),
+            r#use: String::from("sig"),
+            modulus: rsa_params.n,
+            exponent: rsa_params.e,
+            key_identifier: String::from(KEY_ID),
+            x5t: String::new(),
+            x5c: Vec::new(),
+        };
+
+        let jwk_set_json = serde_json::to_string(&OidcJsonWebKeySet {
+            keys: vec![jwk],
+        }).expect("Failed to serialize JWK set");
+
+        TestSigningKey {
+            encoding_key,
+            jwk_set_json,
+        }
+    });
 
     #[test]
     fn test_validate_token() {
         let fixture = Fixture::new();
-        let result = validate_token(fixture.issuer_url, TEST_TOKEN, fixture.jwk, false)
-            .map_err(|err| println!("Failed to get current user: {err:?}"));
-        assert!(result.is_ok());
+        let token = fixture.valid_token();
+        let user = validate_token(fixture.issuer_url, &token, fixture.jwk, DEFAULT_LEEWAY)
+            .expect("valid token should pass validation");
+        assert_that!(user.name, eq("opendut"));
     }
 
     #[test]
     fn test_validate_expired_token() {
         let fixture = Fixture::new();
-        let result = validate_token(fixture.issuer_url, TEST_TOKEN, fixture.jwk, true);
+        let expired_token = fixture.expired_token();
+        let result = validate_token(fixture.issuer_url, &expired_token, fixture.jwk, DEFAULT_LEEWAY);
         assert!(result.is_err());
         assert_that!(result.err().unwrap().to_string(), contains_substring("ExpiredSignature"));
+    }
+
+    #[test]
+    fn test_validate_token_clock_skew_leeway() {
+        let fixture = Fixture::new();
+        let recently_expired = fixture.sign_token(
+            Timestamp::now() - SignedDuration::from_secs(30),
+            &[SCOPE_ADMIN_API],
+        );
+
+        let within_leeway = validate_token(
+            fixture.issuer_url.clone(),
+            &recently_expired,
+            fixture.jwk.clone(),
+            Duration::from_secs(60),
+        );
+        assert!(within_leeway.is_ok());
+
+        let beyond_leeway = validate_token(
+            fixture.issuer_url,
+            &recently_expired,
+            fixture.jwk,
+            Duration::from_secs(10),
+        );
+        assert!(beyond_leeway.is_err());
+        assert_that!(beyond_leeway.err().unwrap().to_string(), contains_substring("ExpiredSignature"));
     }
 
     #[tokio::test]
     async fn test_authorize_user() {
         let fixture = Fixture::new();
+        let token = fixture.valid_token();
         let cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
-        let jwk_requester = MockJwk { jwk: String::from(JWK_RAW_DATA) };
+        let jwk_requester = MockJwk { jwk: fixture.jwk_set_json.clone() };
 
         let result = authorize_user(
-            fixture.issuer_url, 
-            fixture.issuer_remote_url, 
-            TEST_TOKEN, 
-            cache.clone(), 
-            jwk_requester, false
+            fixture.issuer_url,
+            fixture.issuer_remote_url,
+            &token,
+            cache.clone(),
+            jwk_requester,
+            DEFAULT_LEEWAY,
         ).await;
-        
+
         assert!(result.is_ok());
         assert!(cache.get(&fixture.key_id).is_ok());
     }
 
     #[tokio::test]
-    async fn test_authorize_user_jwk_already_cached() {
+    async fn test_authorize_user_rejects_expired_token() {
         let fixture = Fixture::new();
-        let jwk_requester = MockJwkError { };
+        let expired_token = fixture.expired_token();
+        let cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
+        let jwk_requester = MockJwk { jwk: fixture.jwk_set_json.clone() };
 
         let result = authorize_user(
-            fixture.issuer_url, 
-            fixture.issuer_remote_url, 
-            TEST_TOKEN,
-            fixture.up_to_date_cache.clone(), 
-            jwk_requester, 
-            false
+            fixture.issuer_url,
+            fixture.issuer_remote_url,
+            &expired_token,
+            cache,
+            jwk_requester,
+            DEFAULT_LEEWAY,
         ).await;
-        
+
+        assert!(result.is_err());
+        assert_that!(result.err().unwrap().to_string(), contains_substring("ExpiredSignature"));
+    }
+
+    #[tokio::test]
+    async fn test_authorize_user_jwk_already_cached() {
+        let fixture = Fixture::new();
+        let token = fixture.valid_token();
+        let jwk_requester = MockJwkError {};
+
+        let result = authorize_user(
+            fixture.issuer_url,
+            fixture.issuer_remote_url,
+            &token,
+            fixture.up_to_date_cache.clone(),
+            jwk_requester,
+            DEFAULT_LEEWAY,
+        ).await;
+
         assert!(result.is_ok());
         assert!(fixture.up_to_date_cache.get(&fixture.key_id).is_ok());
     }
@@ -221,23 +329,24 @@ mod tests {
     #[tokio::test]
     async fn test_authorize_user_with_jwk_cached_two_days_ago() {
         let fixture = Fixture::new();
-        let jwk_requester = MockJwk { jwk: String::from(JWK_RAW_DATA) };
+        let token = fixture.valid_token();
+        let jwk_requester = MockJwk { jwk: fixture.jwk_set_json.clone() };
 
         let result = authorize_user(
             fixture.issuer_url,
             fixture.issuer_remote_url,
-            TEST_TOKEN,
+            &token,
             fixture.two_day_old_cache.clone(),
             jwk_requester,
-            false
+            DEFAULT_LEEWAY,
         ).await;
-        
+
         assert!(result.is_ok());
         assert!(fixture.two_day_old_cache.get(&fixture.key_id).is_ok());
     }
 
     struct MockJwk {
-        jwk: String
+        jwk: String,
     }
 
     impl JwkRequester for MockJwk {
@@ -248,35 +357,35 @@ mod tests {
 
     struct MockJwkError {}
 
-    impl JwkRequester for MockJwkError{
+    impl JwkRequester for MockJwkError {
         async fn fetch_jwk(&self, _issuer_jwk_url: Url) -> Result<String, ValidationError> {
             Err(ValidationError::Cache(String::from("Use cached value")))
         }
     }
 
-    struct Fixture {
-        key_id: String,
-        issuer_url: Url,
-        issuer_remote_url: Url,
-        jwk: JsonWebKey,
-        up_to_date_cache: CustomInMemoryCache<String, JwkCacheValue>,
-        two_day_old_cache: CustomInMemoryCache<String, JwkCacheValue>,
+    pub(crate) struct Fixture {
+        pub key_id: String,
+        pub issuer_url: Url,
+        pub issuer_remote_url: Url,
+        pub jwk: JsonWebKey,
+        pub jwk_set_json: String,
+        pub up_to_date_cache: CustomInMemoryCache<String, JwkCacheValue>,
+        pub two_day_old_cache: CustomInMemoryCache<String, JwkCacheValue>,
     }
     impl Fixture {
         pub fn new() -> Self {
+            let signing_key = &*TEST_SIGNING_KEY;
             let key_id = String::from(KEY_ID);
             let issuer_url: Url = Url::parse(ISSUER_URL).unwrap();
             let issuer_remote_url: Url = Url::parse(ISSUER_URL).unwrap();
 
-            let jwk_map = OidcJsonWebKeySet::parse(JWK_RAW_DATA).unwrap();
-                serde_json::from_str::<OidcJsonWebKeySet>(JWK_RAW_DATA).unwrap();
-
+            let jwk_map = OidcJsonWebKeySet::parse(&signing_key.jwk_set_json).unwrap();
             let jwk = jwk_map.get(KEY_ID).expect("test could not get key_id from jwk map");
 
             let mut up_to_date_cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
             let jwk_cache_value = JwkCacheValue {
                 jwk: Clone::clone(jwk),
-                last_cached: Timestamp::now().as_second()
+                last_cached: Timestamp::now().as_second(),
             };
             up_to_date_cache.insert(key_id.clone(), jwk_cache_value).expect("Could not cache jwk");
 
@@ -284,7 +393,7 @@ mod tests {
             let utc_two_days_ago = Timestamp::now().sub(SignedDuration::from_hours(48));
             let jwk_two_day_old_cache_value = JwkCacheValue {
                 jwk: Clone::clone(jwk),
-                last_cached: utc_two_days_ago.as_second()
+                last_cached: utc_two_days_ago.as_second(),
             };
             two_day_old_cache.insert(key_id.clone(), jwk_two_day_old_cache_value).expect("Could not cache jwk");
 
@@ -293,9 +402,49 @@ mod tests {
                 issuer_url,
                 issuer_remote_url,
                 jwk: jwk.clone(),
+                jwk_set_json: signing_key.jwk_set_json.clone(),
                 up_to_date_cache,
-                two_day_old_cache
+                two_day_old_cache,
             }
+        }
+
+        pub fn valid_token(&self) -> String {
+            self.valid_token_with_scopes(&[SCOPE_ADMIN_API])
+        }
+
+        pub fn valid_token_with_scopes(&self, scopes: &[&str]) -> String {
+            self.sign_token(Timestamp::now() + SignedDuration::from_mins(5), scopes)
+        }
+
+        pub fn expired_token(&self) -> String {
+            self.expired_token_with_scopes(&[SCOPE_ADMIN_API])
+        }
+
+        pub fn expired_token_with_scopes(&self, scopes: &[&str]) -> String {
+            self.sign_token(Timestamp::now() - SignedDuration::from_mins(5), scopes)
+        }
+
+        pub fn sign_token(&self, expiration: Timestamp, scopes: &[&str]) -> String {
+            let mut header = Header::new(Algorithm::RS256);
+            header.kid = Some(self.key_id.clone());
+
+            let issued_at = expiration - SignedDuration::from_mins(5);
+            let claims = serde_json::json!({
+                "iss": self.issuer_remote_url.as_str().trim_end_matches('/'),
+                "sub": "9c50a8e9-4ef6-4a8f-8d6e-ad68bb984ba1",
+                "aud": "account",
+                "exp": expiration.as_second(),
+                "iat": issued_at.as_second(),
+                "preferred_username": "opendut",
+                "name": "Firstname Lastname",
+                "email": "opendut@example.com",
+                "scope": scopes.join(" "),
+                "roles": ["testrole"],
+                "groups": ["/testgroup"],
+            });
+
+            jsonwebtoken::encode(&header, &claims, &TEST_SIGNING_KEY.encoding_key)
+                .expect("Failed to sign test JWT")
         }
     }
 }
