@@ -1,7 +1,7 @@
 {
   pkgs,
   lib ? pkgs.lib,
-  useReleaseFallback ? false,
+  useReleaseFallback ? true,
 }:
 
 let
@@ -59,21 +59,19 @@ let
       throw ''
         Local opendut-edgar distribution archive not found for ${targetArch} (version ${workspaceVersion}).
 
-        Note: Because `target/` is git-ignored, Nix requires `--impure` to access local build artifacts:
+        The pinned GitHub release is used by default. To use a local archive,
+        set `opendut.edgar.useReleaseFallback = false;`.
+
+        Because `target/` is git-ignored, Nix requires `--impure` to access local build artifacts:
           nix build --impure .#opendut-pi-1-sd-image
 
         Expected file at:
           target/ci/distribution/${targetArch}/${tarballName workspaceVersion}
 
-        Either:
-          1. Build the local distribution first:
-               cargo ci edgar distribution --target ${targetArch}
-             and run nix with `--impure`, or
-          2. Specify a custom tarball path:
-               OPENDUT_EDGAR_TARBALL=/path/to/${tarballName workspaceVersion} nix build --impure ...
-          3. Use the GitHub release fallback (v${releaseFallback.version}):
-               OPENDUT_EDGAR_USE_RELEASE=1 nix build --impure ...
-             (or override `opendut.edgar.override { useReleaseFallback = true; }`)
+        Build the local distribution with:
+          cargo ci edgar distribution --target ${targetArch}
+
+        Or specify a custom archive path with `OPENDUT_EDGAR_TARBALL`.
       '';
 in
 pkgs.stdenv.mkDerivation {

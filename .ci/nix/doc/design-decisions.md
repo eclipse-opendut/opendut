@@ -11,8 +11,9 @@ see the [Nix README](../Readme.md).
   settings for the hardware and boot issues encountered.
 - Added Waveshare MCP2515 support alongside the MCP2518FD-based CAN FD HAT,
   then replaced probe-order interface names with stable port names.
-- Changed EDGAR packaging to prefer the locally built distribution, with an
-  explicitly selected, hash-pinned release fallback.
+- Use the hash-pinned EDGAR GitHub Release distribution by default so consumers
+  can build without local artifacts or impure evaluation; keep local builds as
+  an explicit workaround.
 - Removed unnecessary system settings and the shared password hash; separated
   reusable Pi defaults from the reference hosts' access configuration.
 - Restricted flake package outputs to the supported Linux systems.
@@ -40,20 +41,18 @@ listed as an option but is explicitly unsupported by the current module.
 ## EDGAR packaging and setup
 
 Package the existing EDGAR distribution rather than build EDGAR and all of its
-runtime dependencies from source in Nix. By default, the package reads the
-workspace version from `Cargo.toml` and expects the corresponding local
-architecture-specific distribution under `target/ci/distribution/`. A custom
-path can be supplied with `OPENDUT_EDGAR_TARBALL`. Accessing local, git-ignored
-artifacts requires `--impure`; the image therefore depends on the selected
-artifact, not only on the flake inputs.
+runtime dependencies from source in Nix. By default, the package fetches a
+versioned GitHub Release archive using per-architecture hashes pinned in the
+package. This supports pure builds without requiring local artifacts. Release
+version and hash pins must be updated deliberately; they do not automatically
+track the workspace version.
 
-This allows an image to be built from an EDGAR distribution before that
-distribution has been published. Alternatively, selecting
-`opendut.edgar.useReleaseFallback` uses a version and per-architecture hashes
-pinned in the package, allowing a pure build. Selecting the fallback via
-`OPENDUT_EDGAR_USE_RELEASE` instead requires `--impure`. The fallback pins must
-be updated deliberately; it does not automatically track the workspace version.
-Cannelloni is packaged separately from a versioned, hash-pinned release.
+For development or when a matching release is not available, set
+`opendut.edgar.useReleaseFallback = false` to use the locally built,
+architecture-specific distribution under `target/ci/distribution/`. A custom
+path can be supplied with `OPENDUT_EDGAR_TARBALL`. Accessing local,
+git-ignored artifacts requires `--impure`. Cannelloni is packaged separately
+from a versioned, hash-pinned release.
 
 The NixOS module provides an EDGAR service which starts only when
 `/etc/opendut/edgar.toml` exists. Device registration remains a manual

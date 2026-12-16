@@ -13,10 +13,11 @@ in
     enable = lib.mkEnableOption "Enable openDuT EDGAR";
     useReleaseFallback = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = true;
       description = ''
         Whether to use the pinned GitHub Release tarball instead of the locally built
-        EDGAR distribution in `target/ci/distribution/`.
+        EDGAR distribution in `target/ci/distribution/`. Defaults to true so builds
+        do not require local artifacts or impure evaluation.
       '';
     };
     package = lib.mkOption {
