@@ -72,13 +72,26 @@ async fn authorize_current_user(
     reqwest_client: reqwest::Client,
     validation_leeway: Duration,
 ) -> Result<CurrentUser, ValidationError> {
-    let token_part = auth_token
-        .split(' ')
-        .nth(1)
-        .ok_or_else(|| ValidationError::Configuration(String::from("Missing token in authorization header")))?;
+    let token_part = extract_bearer_token(auth_token)?;
 
     let jwk_requester = Jwk(reqwest_client);
     authorize_user(issuer_url, issuer_remote_url, token_part, cache, jwk_requester, validation_leeway).await
+}
+
+fn extract_bearer_token(auth_header: &str) -> Result<&str, ValidationError> {
+    let (scheme, token) = auth_header
+        .split_once(' ')
+        .ok_or_else(|| ValidationError::Configuration(String::from("Missing token in authorization header")))?;
+
+    if !scheme.eq_ignore_ascii_case("Bearer") {
+        return Err(ValidationError::Configuration(String::from("Unsupported authorization scheme; expected Bearer")));
+    }
+
+    if token.is_empty() || token.contains(' ') {
+        return Err(ValidationError::Configuration(String::from("Malformed bearer token in authorization header")));
+    }
+
+    Ok(token)
 }
 
 #[cfg(test)]
@@ -196,7 +209,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_interceptor_rejects_malformed_authorization_header() {
+    async fn test_interceptor_accepts_case_insensitive_bearer_scheme() {
         let fixture = Fixture::new();
         let layer = GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
             issuer_url: fixture.issuer_url.clone(),
@@ -204,18 +217,56 @@ mod tests {
             cache: fixture.up_to_date_cache.clone(),
             validation_leeway: DEFAULT_LEEWAY,
         };
+        let token = fixture.valid_token_with_scopes(&[SCOPE_ADMIN_API]);
         let mut request = tonic::Request::new(());
         request.metadata_mut().insert(
             "authorization",
-            MetadataValue::from_static("MalformedHeaderWithoutToken"),
+            MetadataValue::try_from(["bearer", &token].join(" ")).unwrap(),
         );
 
         let result = layer
             .auth_interceptor(request, reqwest::Client::new(), &[SCOPE_ADMIN_API])
             .await;
 
-        let status = result.expect_err("malformed authorization header must be rejected");
-        assert_that!(status.code(), eq(tonic::Code::Unauthenticated));
+        assert!(result.is_ok());
+    }
+
+    #[tokio::test]
+    async fn test_interceptor_rejects_malformed_authorization_headers() {
+        let fixture = Fixture::new();
+        let layer = GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
+            issuer_url: fixture.issuer_url.clone(),
+            issuer_remote_url: fixture.issuer_remote_url.clone(),
+            cache: fixture.up_to_date_cache.clone(),
+            validation_leeway: DEFAULT_LEEWAY,
+        };
+        let valid_token = fixture.valid_token_with_scopes(&[SCOPE_ADMIN_API]);
+
+        let invalid_headers = [
+            String::from("MalformedHeaderWithoutSpace"),
+            String::from("Bearer"),
+            ["Bearer", ""].join(" "),
+            ["Basic", &valid_token].join(" "),
+            ["Bearer", "", &valid_token].join(" "),
+            ["", "Bearer", &valid_token].join(" "),
+            ["Bearer", &valid_token, ""].join(" "),
+        ];
+
+        for header_value in invalid_headers {
+            let mut request = tonic::Request::new(());
+            request.metadata_mut().insert(
+                "authorization",
+                MetadataValue::try_from(header_value.clone()).unwrap(),
+            );
+
+            let result = layer
+                .clone()
+                .auth_interceptor(request, reqwest::Client::new(), &[SCOPE_ADMIN_API])
+                .await;
+
+            let status = result.unwrap_err();
+            assert_that!(status.code(), eq(tonic::Code::Unauthenticated));
+        }
     }
 }
 
