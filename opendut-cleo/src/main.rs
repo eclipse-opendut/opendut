@@ -321,14 +321,17 @@ async fn execute_command(commands: Commands, settings: &LoadedConfig) -> Result<
                 }
                 #[cfg(feature = "viper")]
                 ListResource::ViperSources(implementation) => {
+                    commands::warn_viper_is_experimental();
                     implementation.execute(&mut carl, output).await?;
                 }
                 #[cfg(feature = "viper")]
                 ListResource::ViperTestRuns(implementation) => {
+                    commands::warn_viper_is_experimental();
                     implementation.execute(&mut carl, output).await?;
                 }
                 #[cfg(feature = "viper")]
                 ListResource::ViperTestRunDeployments(implementation) => {
+                    commands::warn_viper_is_experimental();
                     implementation.execute(&mut carl, output).await?;
                 }
             }
@@ -361,16 +364,19 @@ async fn execute_command(commands: Commands, settings: &LoadedConfig) -> Result<
                 }
                 #[cfg(feature = "viper")]
                 CreateResource::ViperSource(implementation) => {
+                    commands::warn_viper_is_experimental();
                     let mut carl = create_carl_client(settings).await;
                     implementation.execute(&mut carl, output).await?;
                 }
                 #[cfg(feature = "viper")]
                 CreateResource::ViperTestRun(implementation) => {
+                    commands::warn_viper_is_experimental();
                     let mut carl = create_carl_client(settings).await;
                     implementation.execute(&mut carl, output).await?;
                 }
                 #[cfg(feature = "viper")]
                 CreateResource::ViperTestRunDeployment(implementation) => {
+                    commands::warn_viper_is_experimental();
                     let mut carl = create_carl_client(settings).await;
                     implementation.execute(&mut carl, output).await?;
                 }
@@ -401,11 +407,13 @@ async fn execute_command(commands: Commands, settings: &LoadedConfig) -> Result<
                 }
                 #[cfg(feature = "viper")]
                 DescribeResource::ViperSource(implementation)=> {
-                    implementation.execute(&mut carl, output).await?
+                    commands::warn_viper_is_experimental();
+                    implementation.execute(&mut carl, output).await?;
                 }
                 #[cfg(feature = "viper")]
                 DescribeResource::ViperTestRun(implementation)=> {
-                    implementation.execute(&mut carl, output).await?
+                    commands::warn_viper_is_experimental();
+                    implementation.execute(&mut carl, output).await?;
                 }
             }
         }
@@ -429,14 +437,17 @@ async fn execute_command(commands: Commands, settings: &LoadedConfig) -> Result<
                 }
                 #[cfg(feature = "viper")]
                 DeleteResource::ViperSource(implementation) => {
+                    commands::warn_viper_is_experimental();
                     implementation.execute(&mut carl).await?;
                 }
                 #[cfg(feature = "viper")]
                 DeleteResource::ViperTestRun(implementation) => {
+                    commands::warn_viper_is_experimental();
                     implementation.execute(&mut carl).await?;
                 }
                 #[cfg(feature = "viper")]
                 DeleteResource::ViperTestRunDeployment(implementation) => {
+                    commands::warn_viper_is_experimental();
                     implementation.execute(&mut carl).await?;
                 }
             }
