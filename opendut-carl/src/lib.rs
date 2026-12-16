@@ -149,11 +149,15 @@ async fn run(settings: LoadedConfig, get_resource_manager_ref: bool) -> anyhow::
             None => GrpcAuthenticationLayer::AuthDisabled,
             Some(oidc_client_ref) => {
                 let jwk_cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
+                let validation_leeway = std::time::Duration::from_secs(
+                    settings.get::<u64>("network.oidc.validation.leeway.seconds")?
+                );
 
                 GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
                     issuer_url: oidc_client_ref.inner.issuer_url.value().clone(),
                     issuer_remote_url: oidc_client_ref.config.issuer_remote_url.value().clone(),
                     cache: jwk_cache,
+                    validation_leeway,
                 }
             }
         };

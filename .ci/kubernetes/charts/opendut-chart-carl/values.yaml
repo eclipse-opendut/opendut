@@ -110,6 +110,9 @@ config:
       port: 8080
     oidc:
       enabled: true
+      validation:
+        leeway:
+          seconds: 60
       client:
         id: "opendut-carl-client"
         scopes: ''
