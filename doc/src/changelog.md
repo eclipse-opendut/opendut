@@ -31,7 +31,9 @@ Always create a database backup before upgrading CARL.
   Existing EDGAR and CLEO clients registered before this change are automatically migrated on the next CARL startup.
 
 ### Fixed
-* CARL: Enforce `exp` claim validation on OIDC bearer access tokens in CARL's gRPC authentication interceptor, with configurable clock-skew leeway (`network.oidc.validation.leeway.seconds`, default `60`).
+* CARL:
+  * Enforce `exp` claim validation on OIDC bearer access tokens in CARL's gRPC authentication interceptor, with configurable clock-skew leeway (`network.oidc.validation.leeway.seconds`, default `60`).
+  * Reject malformed `authorization` headers (missing space, empty token, non-`Bearer` scheme, or extra spaces) with `UNAUTHENTICATED` instead of panicking.
 * CARL / Localenv: Fixed the CARL Docker healthcheck to use mTLS client certificates when mTLS is enabled.
 * EDGAR / NetBird:
   * Disabled NetBird DNS management (`--disable-dns`) during `netbird up`.
