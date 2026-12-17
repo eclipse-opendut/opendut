@@ -37,6 +37,8 @@ removed.
 The reference inventory selects Raspberry Pi 4 and enables EDGAR; `opendut-pi-1`
 uses the CAN FD HAT and `opendut-pi-2` uses the MCP2515 HAT. Raspberry Pi 3 is
 listed as an option but is explicitly unsupported by the current module.
+`opendut-pi-3` adds a Pi 5 MCP2515 reference configuration without changing
+the existing Pi 4 hosts.
 
 ## EDGAR packaging and setup
 
@@ -75,6 +77,27 @@ mainline kernel, which otherwise prevents HDMI initialization. This restores
 video at the cost of HDMI audio; revisit the workaround if kernel support
 changes.
 
+Pi 5 uses `pkgs.linuxPackages` like Pi 4 to avoid vendor-kernel compilation
+when the mainline kernel is cached. The upstream openDuT Raspberry Pi module
+overrides `nixos-hardware`'s vendor-kernel default; the matching hardware module
+then selects its mainline RP1 initrd modules (`rp1_pci`, `pinctrl-rp1`).
+It uses the same firmware/U-Boot/extlinux image integration, but applies its
+display and CAN overlays under `[pi5]` without the Pi 4 CMA/audio workarounds.
+Disable UART in Pi 5 firmware to prevent ghost input from interrupting U-Boot,
+matching the pinned nixpkgs aarch64 SD-image recommendation. This configuration
+has evaluation and rendered-firmware checks, but still needs physical boot
+and CAN validation; image derivation evaluation is not a boot test.
+
+The vendor kernel builder also uses `bcm2712_defconfig`, four CPUs, a 5 MiB
+default CMA allocation, full preemption, and built-in NFS-root support.
+Mainline intentionally retains nixpkgs defaults instead of copying these
+vendor-specific choices and invalidating the cached kernel. SD-card boot does
+not require NFS-root support, and this configuration does not promise real-time
+latency. Required RP1, Ethernet, SPI, and MCP2515 kernel symbols are checked
+against the generated mainline kernel configuration. This is not parity with
+all vendor multimedia/peripheral functionality or a substitute for hardware
+validation.
+
 Enable `fsck.repair=yes` so recoverable filesystem errors do not require
 interactive repair during boot. This can automatically modify an inconsistent
 filesystem and is not a substitute for cleanly ejecting the SD card after
@@ -86,6 +109,11 @@ Apply the appropriate firmware device-tree overlays for the selected Waveshare
 HAT and configure both interfaces in classic CAN mode at 500 kbit/s using
 systemd-networkd. The CAN module loads the required kernel modules and
 configures `can_gw` with `max_hops=2`.
+Bitrate and bus-off restart delay are configurable, retaining 500 kbit/s
+and 100 ms defaults. The Pi 5 MCP2515 reference host uses 250 kbit/s and
+disables automatic restart to match the observed migration target.
+Pi 5 support is initially limited to MCP2515; reject MCP251xfd rather than
+silently assuming the Pi 4 SPI1 overlays work on RP1.
 
 Use udev rules matching the SPI device and chip select to name the ports
 `can-port0` and `can-port1`. The kernel assigns names such as `can0` in probe

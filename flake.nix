@@ -44,11 +44,15 @@
         };
         formatter = pkgs.nixfmt-rfc-style;
       }
-      // inputs.nixpkgs.lib.optionalAttrs (builtins.elem system [
-        "x86_64-linux"
-        "aarch64-linux"
-      ]) {
-        packages = import ./.ci/nix/pkgs { inherit pkgs inputs; };
-      }
+      //
+        inputs.nixpkgs.lib.optionalAttrs
+          (builtins.elem system [
+            "x86_64-linux"
+            "aarch64-linux"
+          ])
+          {
+            packages = import ./.ci/nix/pkgs { inherit pkgs inputs; };
+            checks.raspberry-pi = import ./.ci/nix/checks/raspberry-pi.nix { inherit pkgs inputs; };
+          }
     );
 }

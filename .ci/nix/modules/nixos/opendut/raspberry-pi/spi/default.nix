@@ -1,6 +1,7 @@
 {
   lib,
   config,
+  options,
   ...
 }:
 
@@ -26,23 +27,35 @@ in
     enable = lib.mkEnableOption "Enable SPI for the Raspberry Pi";
   };
 
-  config = lib.mkIf cfg.enable {
-    hardware.raspberry-pi."4".apply-overlays-dtmerge.enable = board == "pi-4";
-    hardware.deviceTree = {
-      enable = true;
-      filter = dtFilter;
-      overlays = [
-        {
-          name = "spi";
-          dtboFile = dtboFile;
-        }
-      ];
-    };
+  config = lib.mkIf cfg.enable (
+    lib.mkMerge [
+      (lib.mkIf (board != "pi-5") {
+        hardware.deviceTree = {
+          enable = true;
+          filter = dtFilter;
+          overlays = [
+            {
+              name = "spi";
+              dtboFile = dtboFile;
+            }
+          ];
+        };
+      })
+      (lib.optionalAttrs (options.hardware.raspberry-pi ? "4") {
+        hardware.raspberry-pi."4".apply-overlays-dtmerge.enable = board == "pi-4";
+      })
+      (lib.mkIf (board == "pi-5") {
+        hardware.raspberry-pi.configtxt.settings.pi5.dtparam = lib.mkIf (
+          !config.opendut.raspberry-pi.can.waveshare.enable
+        ) [ "spi=on" ];
+      })
+      {
+        users.groups.spi = { };
 
-    users.groups.spi = { };
-
-    services.udev.extraRules = ''
-      SUBSYSTEM=="spidev", KERNEL=="spidev0.0", GROUP="spi", MODE="0660"
-    '';
-  };
+        services.udev.extraRules = ''
+          SUBSYSTEM=="spidev", KERNEL=="spidev0.0", GROUP="spi", MODE="0660"
+        '';
+      }
+    ]
+  );
 }

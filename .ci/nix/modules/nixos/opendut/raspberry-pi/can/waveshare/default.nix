@@ -7,6 +7,8 @@
 
 let
   cfg = config.opendut.raspberry-pi.can.waveshare;
+  board = config.opendut.raspberry-pi.board;
+  boardFilter = if board == "pi-5" then "pi5" else "pi4";
 in
 {
   options.opendut.raspberry-pi.can.waveshare = {
@@ -25,9 +27,25 @@ in
           https://www.waveshare.com/wiki/2-CH_CAN_HAT
       '';
     };
+    bitrate = lib.mkOption {
+      type = lib.types.str;
+      default = "500K";
+      description = "Classic CAN bitrate for both ports, in systemd-networkd format.";
+    };
+    restartSec = lib.mkOption {
+      type = lib.types.str;
+      default = "100ms";
+      description = "Bus-off recovery delay for both ports; set to \"0\" to disable automatic restart.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = board != "pi-5" || cfg.model == "mcp2515";
+        message = "The Pi 5 Waveshare configuration currently supports only MCP2515; MCP251xfd SPI1 support needs hardware validation.";
+      }
+    ];
     opendut = {
       can.enable = lib.mkDefault true;
     };
@@ -35,7 +53,8 @@ in
     # Configure overlays via config.txt so the Raspberry Pi firmware applies them
     # https://github.com/NixOS/nixos-hardware/blob/919c16cf46a7acf9b44b2c2444bc39aa094eaa85/raspberry-pi/common/config-txt.nix
     # alongside vc4-kms-v3d before handing the device tree to U-Boot.
-    hardware.raspberry-pi.configtxt.deviceTreeOverlays.pi4 =
+    hardware.raspberry-pi.configtxt.settings.${boardFilter}.dtparam = [ "spi=on" ];
+    hardware.raspberry-pi.configtxt.deviceTreeOverlays.${boardFilter} =
       if cfg.model == "mcp251xfd" then
         [
           # Equivalent to: dtoverlay=spi1-3cs,cs0_spidev=off
@@ -92,7 +111,9 @@ in
     # Avoid kernel-assigned names like can0, which can race with interface renaming.
     services.udev.extraRules = ''
       ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="280", KERNELS=="spi0.0", NAME="can-port0"
-      ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="280", KERNELS=="${if cfg.model == "mcp251xfd" then "spi1.0" else "spi0.1"}", NAME="can-port1"
+      ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="280", KERNELS=="${
+        if cfg.model == "mcp251xfd" then "spi1.0" else "spi0.1"
+      }", NAME="can-port1"
       SUBSYSTEM=="spidev", KERNEL=="spidev0.0", GROUP="spi", MODE="0660"
     '';
 
@@ -101,9 +122,9 @@ in
       "80-can-port0" = {
         matchConfig.Name = "can-port0";
         canConfig = {
-          BitRate = "500K";
+          BitRate = cfg.bitrate;
           FDMode = false;
-          RestartSec = "100ms";
+          RestartSec = cfg.restartSec;
         };
         linkConfig.RequiredForOnline = false;
       };
@@ -111,9 +132,9 @@ in
       "80-can-port1" = {
         matchConfig.Name = "can-port1";
         canConfig = {
-          BitRate = "500K";
+          BitRate = cfg.bitrate;
           FDMode = false;
-          RestartSec = "100ms";
+          RestartSec = cfg.restartSec;
         };
         linkConfig.RequiredForOnline = false;
       };

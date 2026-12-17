@@ -26,4 +26,5 @@ in
 
   opendut-pi-1-sd-image = mkAarch64SdCardImageFromNixosConfiguration inputs.self.nixosConfigurations.opendut-pi-1;
   opendut-pi-2-sd-image = mkAarch64SdCardImageFromNixosConfiguration inputs.self.nixosConfigurations.opendut-pi-2;
+  opendut-pi-3-sd-image = mkAarch64SdCardImageFromNixosConfiguration inputs.self.nixosConfigurations.opendut-pi-3;
 }

@@ -10,7 +10,7 @@ For the rationale and tradeoffs behind these configurations, see [design decisio
 - `overlays/` — `overlays.opendut` exposing `pkgs.opendut.edgar` and `pkgs.opendut.cannelloni`.
 - `modules/nixos/opendut/` — `nixosModules.opendut` providing options for EDGAR, CAN, and Raspberry Pi hardware/hats.
 - `modules/nixos/opendut-pi-base/` — `nixosModules.opendut-pi-base` providing shared aarch64 SD-card defaults and importing `nixosModules.opendut`.
-- `hosts/` — Reference NixOS host configurations (`opendut-pi-1`, `opendut-pi-2`) and their shared access settings.
+- `hosts/` — Reference NixOS host configurations (`opendut-pi-1`, `opendut-pi-2`, `opendut-pi-3`) and their shared access settings.
 
 ---
 
@@ -54,6 +54,57 @@ sudo eject /dev/sdX
 ```
 
 > **Note:** Desktop environments (`udisks2`) may automatically mount the partitions as soon as `dd` finishes. Always run `sudo eject /dev/sdX` (or `udisksctl power-off -b /dev/sdX`) before removing the SD card so any auto-mounted partitions are cleanly unmounted and flushed.
+
+---
+
+## Raspberry Pi 5 with MCP2515
+
+`opendut-pi-3` is the Pi 5 reference host with a Waveshare dual MCP2515 HAT.
+It uses 16 MHz oscillators, GPIO 23 on SPI0.0 and GPIO 25 on SPI0.1, Classic
+CAN at 250 kbit/s, and no automatic bus-off restart. Existing Pi 4 reference
+hosts retain their 500 kbit/s / 100 ms restart defaults.
+
+```bash
+nix build .#packages.aarch64-linux.opendut-pi-3-sd-image
+nix build .#checks.x86_64-linux.raspberry-pi --no-link
+```
+
+For a downstream Pi 5 configuration, import
+`nixos-hardware.nixosModules.raspberry-pi-5` alongside the openDuT module and set:
+
+```nix
+opendut.raspberry-pi = {
+  enable = true;
+  board = "pi-5";
+  can.waveshare = {
+    enable = true;
+    model = "mcp2515";
+    bitrate = "250K";
+    restartSec = "0";
+  };
+};
+```
+
+Pi 5 uses the same mainline `pkgs.linuxPackages` selection as Pi 4, overriding
+the vendor kernel default in `nixos-hardware`. The hardware module selects the
+mainline RP1 initrd modules (`rp1_pci`, `pinctrl-rp1`). This avoids compiling
+the vendor kernel when the selected mainline kernel is available in the binary
+cache; it does not guarantee that every image dependency is cached.
+Firmware applies CAN overlays under `[pi5]` and chainloads U-Boot
+with the generic extlinux loader. Pi-4-specific CMA and HDMI-audio workarounds
+are not applied. UART is disabled in Pi 5 firmware to avoid spurious input
+interrupting U-Boot.
+
+Pi 5 MCP251xfd/SPI1 HAT support is explicitly rejected pending hardware
+validation. Standalone `spi.enable` on Pi 5 enables SPI through firmware
+parameters rather than applying the Pi 4's bundled device-tree overlay.
+
+Configuration checks cover both Pi 4 HAT models, Pi 5 MCP2515, standalone
+SPI, unsupported combinations, and rendered firmware settings. They do not
+prove that an image boots or that CAN traffic works. Test on a spare SD card,
+retain the previous OS as a rollback path, and verify Ethernet, SSH, RP1,
+and both CAN ports before migration. No physical Pi 5 boot or CAN validation
+has been performed for this configuration.
 
 ---
 
@@ -142,8 +193,10 @@ nix build --impure .#packages.aarch64-linux.my-opendut-pi-sd-image
 | `opendut.edgar.useReleaseFallback` | `bool` | Uses the pinned GitHub Release tarball instead of the local distribution in `target/ci/distribution/` (`true` by default; set to `false` to use a local distribution, requiring `--impure`). |
 | `opendut.edgar.package` | `package` | The `opendut-edgar` package to install and run (`pkgs.opendut.edgar` by default). |
 | `opendut.can.enable` | `bool` | Loads `can`, `vcan`, and `can_gw` (`max_hops=2`) kernel modules and installs `can-utils`. |
-| `opendut.raspberry-pi.enable` | `bool` | Configures Raspberry Pi bootloader, firmware, U-Boot, and VC4 CMA settings. |
-| `opendut.raspberry-pi.board` | `"pi-4"` \| `"pi-3"` | Target Raspberry Pi board model (`pi-4` supported). |
+| `opendut.raspberry-pi.enable` | `bool` | Configures Raspberry Pi bootloader, firmware, U-Boot, and board-specific display settings. |
+| `opendut.raspberry-pi.board` | `"pi-4"` \| `"pi-5"` \| `"pi-3"` | Target Raspberry Pi board model (Pi 3 remains unsupported); import the matching `nixos-hardware` module. |
 | `opendut.raspberry-pi.can.waveshare.enable` | `bool` | Configures device tree overlays and `systemd-networkd` interfaces (`can-port0`, `can-port1` at 500K bitrate) for the Waveshare 2-CH CAN HAT. |
 | `opendut.raspberry-pi.can.waveshare.model` | `"mcp251xfd"` \| `"mcp2515"` | Waveshare CAN HAT model (`"mcp251xfd"` by default for the [2-CH CAN FD HAT](https://www.waveshare.com/wiki/2-CH_CAN_FD_HAT), `"mcp2515"` for the [2-CH CAN HAT](https://www.waveshare.com/wiki/2-CH_CAN_HAT)). |
+| `opendut.raspberry-pi.can.waveshare.bitrate` | `string` | Classic CAN bitrate for both ports in networkd format (`"500K"` by default). |
+| `opendut.raspberry-pi.can.waveshare.restartSec` | `string` | Bus-off recovery delay (`"100ms"` by default); `"0"` disables automatic restart. |
 | `opendut.raspberry-pi.spi.enable` | `bool` | Enables SPI device tree overlay and udev rules for `spidev0.0`. |

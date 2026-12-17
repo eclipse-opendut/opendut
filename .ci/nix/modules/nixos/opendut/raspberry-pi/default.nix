@@ -20,6 +20,7 @@ in
       type = lib.types.enum [
         "pi-3"
         "pi-4"
+        "pi-5"
       ];
     };
   };
@@ -33,7 +34,7 @@ in
     ];
 
     boot = {
-      kernelPackages = pkgs.linuxPackages; #don't use Rpi-specific kernel to benefit from cached package
+      kernelPackages = pkgs.linuxPackages;
       kernelParams = [
         "fsck.repair=yes"
       ];
@@ -59,13 +60,17 @@ in
         # (fe007b00.dma), which has no driver in mainline pkgs.linuxPackages, causing
         # vc4_hdmi to defer probing forever (-517). Setting noaudio=true removes the
         # HDMI dmas property so vc4-drm binds and brings up HDMI video output cleanly.
-        configtxt.deviceTreeOverlays.all = [
+        configtxt.settings.pi5.enable_uart = lib.mkIf (cfg.board == "pi-5") false;
+        configtxt.deviceTreeOverlays.all = lib.mkIf (cfg.board == "pi-4") [
           {
             vc4-kms-v3d = {
               cma-384 = true;
               noaudio = true;
             };
           }
+        ];
+        configtxt.deviceTreeOverlays.pi5 = lib.mkIf (cfg.board == "pi-5") [
+          { vc4-kms-v3d = { }; }
         ];
       };
     };
