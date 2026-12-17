@@ -1,5 +1,7 @@
+use std::sync::Arc;
 use leptos::prelude::*;
 use opendut_lea_components::{SelectionOption, UserSelect};
+use opendut_lea_components::tooltip::{Tooltip, TooltipContent};
 use crate::viper_sources::configurator::types::UserViperSourceConfiguration;
 
 #[component]
@@ -21,14 +23,25 @@ pub fn ViperSourceKindSelect(user_source_descriptor: RwSignal<UserViperSourceCon
         ]
     });
 
+    let tooltip_content: TooltipContent = Arc::new(|| {
+        view! {
+            <div class="has-text-left has-text-weight-normal">
+                <p>"HTTP is currently the only supported source kind."</p>
+                <p>"Additional source kinds will be supported in the future."</p>
+            </div>
+        }.into_any()
+    });
 
     view! {
-        <UserSelect
-            options
-            initial_option="Select source kind"
-            getter
-            setter
-            label="Source Kind"
-        />
+        <Tooltip text=tooltip_content>
+            <UserSelect
+                options
+                initial_option="Select source kind"
+                getter
+                setter
+                label="Source Kind"
+                is_disabled=true
+            />
+        </Tooltip>
     }
 }

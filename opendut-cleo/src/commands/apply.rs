@@ -82,10 +82,12 @@ impl ApplyCli {
             }
             #[cfg(feature = "viper")]
             ResourceModel::ViperSourceDescriptor(model) => {
+                crate::commands::warn_viper_is_experimental();
                 crate::commands::viper_source::create::create_viper_source_descriptor(model, carl, &self.output).await?;
             }
             #[cfg(feature = "viper")]
             ResourceModel::ViperTestRunDescriptor(model) => {
+                crate::commands::warn_viper_is_experimental();
                 crate::commands::viper_test_run::create::create_viper_test_run_descriptor(model, carl, &self.output).await?;
             }
         }

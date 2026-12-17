@@ -1,3 +1,4 @@
+use crate::components::ViperExperimentalNotice;
 mod types;
 mod components;
 mod tabs;
@@ -44,7 +45,7 @@ pub fn ViperSourceConfigurator() -> impl IntoView {
             id: viper_source_id,
             name: UserInputValue::Left(UserInputError::from("Enter a valid VIPER source name.")),
             url: UserInputValue::Left(UserInputError::from("Enter a valid VIPER source url.")),
-            kind: UserInputValue::Left(UserInputError::from("Select source kind")),
+            kind: UserInputValue::Right(String::from("HTTP")),
         }
     );
 
@@ -92,6 +93,7 @@ pub fn ViperSourceConfigurator() -> impl IntoView {
             breadcrumbs=breadcrumbs
             controls=view! { <Controls user_source_descriptor /> }
         >
+            <ViperExperimentalNotice />
             <Suspense
                 fallback=move || view! { <LoadingSpinner /> }
             >

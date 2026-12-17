@@ -1,3 +1,4 @@
+use crate::components::ViperExperimentalNotice;
 use crate::api::viper::{list_viper_source_descriptors, list_viper_test_descriptors};
 mod row;
 
@@ -53,6 +54,7 @@ pub fn ViperTestsOverview() -> impl IntoView {
                 </div>
             }
         >
+        <ViperExperimentalNotice />
         <InfoMessage
             text="A VIPER Test contains the concrete configuration for how and where your test code should be executed."
         />
