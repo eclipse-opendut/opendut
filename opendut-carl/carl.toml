@@ -85,7 +85,7 @@ setup.key.expiration.ms = 86400000
 
 [logging.pipe]
 enabled = true
-stream = "stdout"
+stream = "stderr"
 
 [opentelemetry]
 enabled = false
