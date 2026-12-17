@@ -50,7 +50,7 @@ This assumes that the system, where OpenDuT was deployed, has the IP address `19
     The secrets which were created during the first `docker compose` command can be found in `.ci/deploy/localenv/data/secrets/.env`.
     Domain names are configured in environment file `.env.development`.
 
-If everything worked and is up and running, you can follow the [EDGAR Setup Guide](../edgar/setup.md).
+If everything worked and is up and running, you can follow the [EDGAR Setup Guide](../../user-manual/edgar/setup.md).
 
 
 ## Shutdown the environment

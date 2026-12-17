@@ -47,7 +47,7 @@ When using your own CA (e.g., a corporate CA or a public CA like Let's Encrypt) 
    OPENDUT_CARL_NETWORK_TLS_CLIENT_AUTH_KEY=/path/to/carl-client.key
    ```
 
-When mTLS is enabled, all clients (EDGAR, CLEO) must present a valid client certificate. See the [EDGAR mTLS setup guide](../edgar/setup.md#mtls-client-authentication) for client-side configuration.
+When mTLS is enabled, all clients (EDGAR, CLEO) must present a valid client certificate. See the [EDGAR mTLS setup guide](../../user-manual/edgar/setup.md#mtls-client-authentication) for client-side configuration.
 
 ## Healthcheck
 
