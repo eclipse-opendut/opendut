@@ -105,6 +105,27 @@ mod tests {
     use crate::auth::grpc_auth_layer::GrpcAuthenticationLayer;
     use crate::auth::validation::tests::{DEFAULT_LEEWAY, Fixture};
 
+    struct GrpcAuthLayerOptions {
+        validation_leeway: Duration,
+    }
+
+    impl Default for GrpcAuthLayerOptions {
+        fn default() -> Self {
+            Self { validation_leeway: DEFAULT_LEEWAY }
+        }
+    }
+
+    impl Fixture {
+        fn grpc_auth_layer(&self, options: GrpcAuthLayerOptions) -> GrpcAuthenticationLayer {
+            GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
+                issuer_url: self.issuer_url.clone(),
+                issuer_remote_url: self.issuer_remote_url.clone(),
+                cache: self.up_to_date_cache.clone(),
+                validation_leeway: options.validation_leeway,
+            }
+        }
+    }
+
     fn request_with_token(token: &str) -> tonic::Request<()> {
         let mut request = tonic::Request::new(());
         let header_value = ["Bearer", token].join(" ");
@@ -118,12 +139,7 @@ mod tests {
     #[tokio::test]
     async fn test_interceptor_accepts_valid_token() {
         let fixture = Fixture::new();
-        let layer = GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
-            issuer_url: fixture.issuer_url.clone(),
-            issuer_remote_url: fixture.issuer_remote_url.clone(),
-            cache: fixture.up_to_date_cache.clone(),
-            validation_leeway: DEFAULT_LEEWAY,
-        };
+        let layer = fixture.grpc_auth_layer(GrpcAuthLayerOptions::default());
         let token = fixture.valid_token_with_scopes(&[SCOPE_ADMIN_API]);
         let request = request_with_token(&token);
 
@@ -139,12 +155,7 @@ mod tests {
     #[tokio::test]
     async fn test_interceptor_rejects_expired_token() {
         let fixture = Fixture::new();
-        let layer = GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
-            issuer_url: fixture.issuer_url.clone(),
-            issuer_remote_url: fixture.issuer_remote_url.clone(),
-            cache: fixture.up_to_date_cache.clone(),
-            validation_leeway: DEFAULT_LEEWAY,
-        };
+        let layer = fixture.grpc_auth_layer(GrpcAuthLayerOptions::default());
         let expired_token = fixture.expired_token_with_scopes(&[SCOPE_ADMIN_API]);
         let request = request_with_token(&expired_token);
 
@@ -164,23 +175,17 @@ mod tests {
             &[SCOPE_ADMIN_API],
         );
 
-        let lenient_layer = GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
-            issuer_url: fixture.issuer_url.clone(),
-            issuer_remote_url: fixture.issuer_remote_url.clone(),
-            cache: fixture.up_to_date_cache.clone(),
+        let lenient_layer = fixture.grpc_auth_layer(GrpcAuthLayerOptions {
             validation_leeway: Duration::from_secs(60),
-        };
+        });
         let lenient_result = lenient_layer
             .auth_interceptor(request_with_token(&recently_expired), reqwest::Client::new(), &[SCOPE_ADMIN_API])
             .await;
         assert!(lenient_result.is_ok());
 
-        let strict_layer = GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
-            issuer_url: fixture.issuer_url.clone(),
-            issuer_remote_url: fixture.issuer_remote_url.clone(),
-            cache: fixture.up_to_date_cache.clone(),
+        let strict_layer = fixture.grpc_auth_layer(GrpcAuthLayerOptions {
             validation_leeway: Duration::from_secs(10),
-        };
+        });
         let strict_result = strict_layer
             .auth_interceptor(request_with_token(&recently_expired), reqwest::Client::new(), &[SCOPE_ADMIN_API])
             .await;
@@ -191,12 +196,7 @@ mod tests {
     #[tokio::test]
     async fn test_interceptor_rejects_token_with_missing_scope() {
         let fixture = Fixture::new();
-        let layer = GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
-            issuer_url: fixture.issuer_url.clone(),
-            issuer_remote_url: fixture.issuer_remote_url.clone(),
-            cache: fixture.up_to_date_cache.clone(),
-            validation_leeway: DEFAULT_LEEWAY,
-        };
+        let layer = fixture.grpc_auth_layer(GrpcAuthLayerOptions::default());
         let edge_token = fixture.valid_token_with_scopes(&[SCOPE_EDGE_API]);
         let request = request_with_token(&edge_token);
 
@@ -211,12 +211,7 @@ mod tests {
     #[tokio::test]
     async fn test_interceptor_accepts_case_insensitive_bearer_scheme() {
         let fixture = Fixture::new();
-        let layer = GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
-            issuer_url: fixture.issuer_url.clone(),
-            issuer_remote_url: fixture.issuer_remote_url.clone(),
-            cache: fixture.up_to_date_cache.clone(),
-            validation_leeway: DEFAULT_LEEWAY,
-        };
+        let layer = fixture.grpc_auth_layer(GrpcAuthLayerOptions::default());
         let token = fixture.valid_token_with_scopes(&[SCOPE_ADMIN_API]);
         let mut request = tonic::Request::new(());
         request.metadata_mut().insert(
@@ -234,12 +229,7 @@ mod tests {
     #[tokio::test]
     async fn test_interceptor_rejects_malformed_authorization_headers() {
         let fixture = Fixture::new();
-        let layer = GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
-            issuer_url: fixture.issuer_url.clone(),
-            issuer_remote_url: fixture.issuer_remote_url.clone(),
-            cache: fixture.up_to_date_cache.clone(),
-            validation_leeway: DEFAULT_LEEWAY,
-        };
+        let layer = fixture.grpc_auth_layer(GrpcAuthLayerOptions::default());
         let valid_token = fixture.valid_token_with_scopes(&[SCOPE_ADMIN_API]);
 
         let invalid_headers = [
@@ -269,4 +259,3 @@ mod tests {
         }
     }
 }
-
