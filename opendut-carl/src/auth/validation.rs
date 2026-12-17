@@ -97,25 +97,18 @@ pub async fn authorize_user(
     }
 }
 
-async fn fetch_and_cache_jwk_from_idp(issuer_url: &Url, key_id: String, jwk_requester: impl JwkRequester, mut cache: CustomInMemoryCache<String, JwkCacheValue>) -> Result<JsonWebKey, ValidationError> {
+async fn fetch_and_cache_jwk_from_idp(issuer_url: &Url, key_id: String, jwk_requester: impl JwkRequester, cache: CustomInMemoryCache<String, JwkCacheValue>) -> Result<JsonWebKey, ValidationError> {
     let issuer_jwk_url = issuer_url.join(GIVEN_ISSUER_JWK_URL)
         .map_err(|cause| ValidationError::Configuration(format!("Issuer JWK error: {cause}")))?;
 
     let jwk_map = fetch_jwk_custom(issuer_jwk_url, jwk_requester).await?;
 
-    if let Err(error) = cache.delete_all() {
-        return Err(ValidationError::Cache(format!("Failed to evict cache: {error}")));
-    }
-
-    for (kid, jwk) in &jwk_map {
-        let jwk_cache_value = JwkCacheValue {
-            jwk: Clone::clone(jwk),
-            last_cached: Timestamp::now().as_second()
-        };
-        if let Err(error) = cache.insert(String::from(kid), jwk_cache_value) {
-            return Err(ValidationError::Cache(format!("Failed to store jwk: {error}")));
-        }
-    };
+    let last_cached = Timestamp::now().as_second();
+    let entries = jwk_map.iter().map(|(kid, jwk)| {
+        (kid.clone(), JwkCacheValue { jwk: jwk.clone(), last_cached })
+    }).collect();
+    cache.replace_all(entries)
+        .map_err(|error| ValidationError::Cache(format!("Failed to replace cached jwks: {error}")))?;
 
     let json_web_key = match jwk_map.get(&key_id) {
         None => { return Err(ValidationError::InvalidAlgorithm(format!("Could not find key id: {key_id}"))); }
@@ -284,7 +277,7 @@ pub(crate) mod tests {
         ).await;
 
         assert!(result.is_ok());
-        assert!(cache.get(&fixture.key_id).is_ok());
+        assert!(cache.get(&fixture.key_id).unwrap().is_some());
     }
 
     #[tokio::test]
@@ -323,7 +316,7 @@ pub(crate) mod tests {
         ).await;
 
         assert!(result.is_ok());
-        assert!(fixture.up_to_date_cache.get(&fixture.key_id).is_ok());
+        assert!(fixture.up_to_date_cache.get(&fixture.key_id).unwrap().is_some());
     }
 
     #[tokio::test]
@@ -331,10 +324,13 @@ pub(crate) mod tests {
         let fixture = Fixture::new();
         let token = fixture.valid_token();
         let jwk_requester = MockJwk { jwk: fixture.jwk_set_json.clone() };
+        let old_key_id = String::from("old-key");
+        let old_entry = fixture.two_day_old_cache.get(&fixture.key_id).unwrap().unwrap();
+        fixture.two_day_old_cache.insert(old_key_id.clone(), old_entry.clone()).unwrap();
 
         let result = authorize_user(
-            fixture.issuer_url,
-            fixture.issuer_remote_url,
+            fixture.issuer_url.clone(),
+            fixture.issuer_remote_url.clone(),
             &token,
             fixture.two_day_old_cache.clone(),
             jwk_requester,
@@ -342,7 +338,18 @@ pub(crate) mod tests {
         ).await;
 
         assert!(result.is_ok());
-        assert!(fixture.two_day_old_cache.get(&fixture.key_id).is_ok());
+        let refreshed = fixture.two_day_old_cache.get(&fixture.key_id).unwrap().unwrap();
+        assert!(refreshed.last_cached > old_entry.last_cached);
+        assert!(fixture.two_day_old_cache.get(&old_key_id).unwrap().is_none());
+        let cached_result = authorize_user(
+            fixture.issuer_url,
+            fixture.issuer_remote_url,
+            &token,
+            fixture.two_day_old_cache.clone(),
+            MockJwkError {},
+            DEFAULT_LEEWAY,
+        ).await;
+        assert!(cached_result.is_ok(), "refreshed cache should be reused");
     }
 
     struct MockJwk {
@@ -382,14 +389,14 @@ pub(crate) mod tests {
             let jwk_map = OidcJsonWebKeySet::parse(&signing_key.jwk_set_json).unwrap();
             let jwk = jwk_map.get(KEY_ID).expect("test could not get key_id from jwk map");
 
-            let mut up_to_date_cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
+            let up_to_date_cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
             let jwk_cache_value = JwkCacheValue {
                 jwk: Clone::clone(jwk),
                 last_cached: Timestamp::now().as_second(),
             };
             up_to_date_cache.insert(key_id.clone(), jwk_cache_value).expect("Could not cache jwk");
 
-            let mut two_day_old_cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
+            let two_day_old_cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
             let utc_two_days_ago = Timestamp::now().sub(SignedDuration::from_hours(48));
             let jwk_two_day_old_cache_value = JwkCacheValue {
                 jwk: Clone::clone(jwk),

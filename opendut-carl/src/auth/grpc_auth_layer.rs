@@ -1,4 +1,5 @@
 use std::time::Duration;
+use std::sync::Arc;
 use crate::auth::grpc_auth_layer::GrpcAuthenticationLayer::GrpcAuthLayerEnabled;
 use crate::auth::json_web_key::JwkCacheValue;
 use crate::auth::validation::{authorize_user, Jwk, ValidationError};
@@ -8,16 +9,18 @@ use tonic::Status;
 use tracing::debug;
 use url::Url;
 
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
 pub enum GrpcAuthenticationLayer {
     AuthDisabled,
-    GrpcAuthLayerEnabled {
-        issuer_url: Url,
-        issuer_remote_url: Url,
-        cache: CustomInMemoryCache<String, JwkCacheValue>,
-        validation_leeway: Duration,
-    },
+    GrpcAuthLayerEnabled(Arc<GrpcAuthLayerConfig>),
+}
+
+#[derive(Debug)]
+pub struct GrpcAuthLayerConfig {
+    pub issuer_url: Url,
+    pub issuer_remote_url: Url,
+    pub cache: CustomInMemoryCache<String, JwkCacheValue>,
+    pub validation_leeway: Duration,
 }
 
 impl GrpcAuthenticationLayer {
@@ -27,7 +30,7 @@ impl GrpcAuthenticationLayer {
             GrpcAuthenticationLayer::AuthDisabled => {
                 Ok(request)
             }
-            GrpcAuthLayerEnabled { issuer_url, issuer_remote_url, cache, validation_leeway } => {
+            GrpcAuthLayerEnabled(config) => {
                 let auth_header = match request.metadata().get("authorization") {
                     None => {
                         return Err(Status::unauthenticated("CARL says, you did not provide credentials!"))
@@ -38,7 +41,10 @@ impl GrpcAuthenticationLayer {
                     }
                 };
 
-                match authorize_current_user(auth_header, issuer_url, issuer_remote_url, cache, reqwest_client, validation_leeway).await {
+                match authorize_current_user(
+                    auth_header, config.issuer_url.clone(), config.issuer_remote_url.clone(),
+                    config.cache.clone(), reqwest_client, config.validation_leeway,
+                ).await {
                     Ok(user) => {
                         let has_required_scope = accepted_scopes
                             .iter()
@@ -97,12 +103,15 @@ fn extract_bearer_token(auth_header: &str) -> Result<&str, ValidationError> {
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use googletest::prelude::*;
     use jiff::{SignedDuration, Timestamp};
     use tonic::metadata::MetadataValue;
     use opendut_auth::types::{SCOPE_ADMIN_API, SCOPE_EDGE_API};
     use crate::auth::CurrentUser;
-    use crate::auth::grpc_auth_layer::GrpcAuthenticationLayer;
+    use crate::auth::grpc_auth_layer::{GrpcAuthenticationLayer, GrpcAuthLayerConfig};
+    use crate::auth::in_memory_cache::CustomInMemoryCache;
     use crate::auth::validation::tests::{DEFAULT_LEEWAY, Fixture};
 
     struct GrpcAuthLayerOptions {
@@ -117,12 +126,12 @@ mod tests {
 
     impl Fixture {
         fn grpc_auth_layer(&self, options: GrpcAuthLayerOptions) -> GrpcAuthenticationLayer {
-            GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
+            GrpcAuthenticationLayer::GrpcAuthLayerEnabled(Arc::new(GrpcAuthLayerConfig {
                 issuer_url: self.issuer_url.clone(),
                 issuer_remote_url: self.issuer_remote_url.clone(),
                 cache: self.up_to_date_cache.clone(),
                 validation_leeway: options.validation_leeway,
-            }
+            }))
         }
     }
 
@@ -134,6 +143,47 @@ mod tests {
             MetadataValue::try_from(header_value).unwrap(),
         );
         request
+    }
+
+    #[tokio::test]
+    async fn test_interceptor_reuses_jwk_across_layer_clones() {
+        let fixture = Fixture::new();
+        let fetches = Arc::new(AtomicUsize::new(0));
+        let server_fetches = Arc::clone(&fetches);
+        let jwk_set_json = fixture.jwk_set_json.clone();
+        let app = axum::Router::new().route(
+            "/protocol/openid-connect/certs",
+            axum::routing::get(move || {
+                let fetches = Arc::clone(&server_fetches);
+                let body = jwk_set_json.clone();
+                async move {
+                    fetches.fetch_add(1, Ordering::SeqCst);
+                    body
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let issuer_url = url::Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        let layer = GrpcAuthenticationLayer::GrpcAuthLayerEnabled(Arc::new(GrpcAuthLayerConfig {
+            issuer_url,
+            issuer_remote_url: fixture.issuer_remote_url.clone(),
+            cache: CustomInMemoryCache::new(),
+            validation_leeway: DEFAULT_LEEWAY,
+        }));
+        let token = fixture.valid_token();
+        let client = reqwest::Client::new();
+        for _ in 0..2 {
+            layer.clone()
+                .auth_interceptor(request_with_token(&token), client.clone(), &[SCOPE_ADMIN_API])
+                .await
+                .expect("valid token should be accepted");
+        }
+        assert_eq!(fetches.load(Ordering::SeqCst), 1);
+        server.abort();
     }
 
     #[tokio::test]

@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 use std::ops::Not;
 use std::str::FromStr;
+use std::sync::Arc;
 use anyhow::Context;
 use tonic::service::Routes;
 use tonic_async_interceptor::async_interceptor;
@@ -19,7 +20,7 @@ use opendut_util::{pem, project, reqwest_client};
 use opendut_util::pem::{Pem, PemFromConfig};
 use auth::in_memory_cache::CustomInMemoryCache;
 
-use crate::auth::grpc_auth_layer::GrpcAuthenticationLayer;
+use crate::auth::grpc_auth_layer::{GrpcAuthenticationLayer, GrpcAuthLayerConfig};
 use crate::auth::json_web_key::JwkCacheValue;
 use crate::http::state::CarlInstallDirectory;
 use crate::resource::manager::{ResourceManager, ResourceManagerRef};
@@ -153,12 +154,12 @@ async fn run(settings: LoadedConfig, get_resource_manager_ref: bool) -> anyhow::
                     settings.get::<u64>("network.oidc.validation.leeway.seconds")?
                 );
 
-                GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
+                GrpcAuthenticationLayer::GrpcAuthLayerEnabled(Arc::new(GrpcAuthLayerConfig {
                     issuer_url: oidc_client_ref.inner.issuer_url.value().clone(),
                     issuer_remote_url: oidc_client_ref.config.issuer_remote_url.value().clone(),
                     cache: jwk_cache,
                     validation_leeway,
-                }
+                }))
             }
         };
 

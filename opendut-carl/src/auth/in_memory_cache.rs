@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::hash::Hash;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
 #[derive(thiserror::Error, Debug)]
 pub enum CacheError {
@@ -12,25 +12,12 @@ pub enum CacheError {
 
 #[derive(Debug, Default)]
 pub struct CustomInMemoryCache<K, V> {
-    cache: RwLock<HashMap<K, V>>
+    cache: Arc<RwLock<HashMap<K, V>>>
 }
 
-impl<K, V> Clone for CustomInMemoryCache<K, V>
-where
-    K: Eq + Hash + Clone,
-    V: Clone,
-{
+impl<K, V> Clone for CustomInMemoryCache<K, V> {
     fn clone(&self) -> Self {
-        match self.cache.read() {
-            Ok(read_lock) => {
-                CustomInMemoryCache {
-                    cache: RwLock::new(read_lock.clone())
-                }
-            },
-            Err(error) => {
-                panic!("Could not acquire Read Lock: {error}");
-            }
-        }
+        CustomInMemoryCache { cache: Arc::clone(&self.cache) }
     }
 }
 
@@ -42,12 +29,13 @@ where
     /// Creates a new cache.
     pub fn new() -> Self {
         CustomInMemoryCache {
-            cache: RwLock::new(HashMap::new())
+            cache: Arc::new(RwLock::new(HashMap::new()))
         }
     }
 
     /// Inserts a key-value pair into the cache.
-    pub fn insert(&mut self, key: K, value: V) -> Result<(), CacheError> {
+    #[cfg(test)]
+    pub fn insert(&self, key: K, value: V) -> Result<(), CacheError> {
         match self.cache.write() {
             Ok(mut write_lock) => {
                 write_lock.insert(key, value);
@@ -71,10 +59,10 @@ where
         }
     }
 
-    pub fn delete_all(&mut self) -> Result<(), CacheError>{
+    pub fn replace_all(&self, values: HashMap<K, V>) -> Result<(), CacheError> {
         match self.cache.write() {
             Ok(mut write_lock) => {
-                write_lock.clear();
+                *write_lock = values;
                 Ok(())
             }
             Err(error) => {
