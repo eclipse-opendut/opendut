@@ -44,11 +44,6 @@ in
       (lib.optionalAttrs (options.hardware.raspberry-pi ? "4") {
         hardware.raspberry-pi."4".apply-overlays-dtmerge.enable = board == "pi-4";
       })
-      (lib.mkIf (board == "pi-5") {
-        hardware.raspberry-pi.configtxt.settings.pi5.dtparam = lib.mkIf (
-          !config.opendut.raspberry-pi.can.waveshare.enable
-        ) [ "spi=on" ];
-      })
       {
         users.groups.spi = { };
 

@@ -90,17 +90,29 @@ the vendor kernel default in `nixos-hardware`. The hardware module selects the
 mainline RP1 initrd modules (`rp1_pci`, `pinctrl-rp1`). This avoids compiling
 the vendor kernel when the selected mainline kernel is available in the binary
 cache; it does not guarantee that every image dependency is cached.
-Firmware applies CAN overlays under `[pi5]` and chainloads U-Boot
+Pi 5 firmware uses the selected kernel's device trees, including its populated
+RP1 bus, rather than vendor device trees. A small mainline-compatible SPI/CAN
+overlay is applied at build time. The adapted firmware package is used by both
+SD-image construction and live firmware activation; U-Boot retains this tree
 with the generic extlinux loader. Pi-4-specific CMA and HDMI-audio workarounds
 are not applied. UART is disabled in Pi 5 firmware to avoid spurious input
 interrupting U-Boot.
 
 Pi 5 MCP251xfd/SPI1 HAT support is explicitly rejected pending hardware
-validation. Standalone `spi.enable` on Pi 5 enables SPI through firmware
-parameters rather than applying the Pi 4's bundled device-tree overlay.
+validation. Standalone `spi.enable` on Pi 5 adds the RP1 SPI0 controller and
+pin configuration without adding CAN devices. It does not create spidev
+devices; consumers must define their own SPI peripherals.
+
+Vendor `mcp2515-can*` and `vc4-kms-v3d` firmware overlays are not enabled on
+Pi 5: their targets and GPIO bindings do not match the mainline device tree.
+SPI/CAN configuration is compiled into the staged tree, so do not add those
+overlays manually. Accelerated HDMI/display configuration on Pi 5 is not
+provided by this module; console/display behavior needs hardware verification.
 
 Configuration checks cover both Pi 4 HAT models, Pi 5 MCP2515, standalone
-SPI, unsupported combinations, and rendered firmware settings. They do not
+SPI, unsupported combinations, rendered firmware settings, and both staged
+Pi 5 revision DTBs, including Ethernet, RP1 clock symbols, SPI, CAN interrupts,
+and phandle relationships. They do not
 prove that an image boots or that CAN traffic works. Test on a spare SD card,
 retain the previous OS as a rollback path, and verify Ethernet, SSH, RP1,
 and both CAN ports before migration. No physical Pi 5 boot or CAN validation
@@ -195,8 +207,8 @@ nix build --impure .#packages.aarch64-linux.my-opendut-pi-sd-image
 | `opendut.can.enable` | `bool` | Loads `can`, `vcan`, and `can_gw` (`max_hops=2`) kernel modules and installs `can-utils`. |
 | `opendut.raspberry-pi.enable` | `bool` | Configures Raspberry Pi bootloader, firmware, U-Boot, and board-specific display settings. |
 | `opendut.raspberry-pi.board` | `"pi-4"` \| `"pi-5"` \| `"pi-3"` | Target Raspberry Pi board model (Pi 3 remains unsupported); import the matching `nixos-hardware` module. |
-| `opendut.raspberry-pi.can.waveshare.enable` | `bool` | Configures device tree overlays and `systemd-networkd` interfaces (`can-port0`, `can-port1` at 500K bitrate) for the Waveshare 2-CH CAN HAT. |
+| `opendut.raspberry-pi.can.waveshare.enable` | `bool` | Configures firmware overlays on Pi 4, staged mainline-compatible DTB nodes on Pi 5, and `systemd-networkd` CAN interfaces (`can-port0`, `can-port1` at 500K bitrate by default). |
 | `opendut.raspberry-pi.can.waveshare.model` | `"mcp251xfd"` \| `"mcp2515"` | Waveshare CAN HAT model (`"mcp251xfd"` by default for the [2-CH CAN FD HAT](https://www.waveshare.com/wiki/2-CH_CAN_FD_HAT), `"mcp2515"` for the [2-CH CAN HAT](https://www.waveshare.com/wiki/2-CH_CAN_HAT)). |
 | `opendut.raspberry-pi.can.waveshare.bitrate` | `string` | Classic CAN bitrate for both ports in networkd format (`"500K"` by default). |
 | `opendut.raspberry-pi.can.waveshare.restartSec` | `string` | Bus-off recovery delay (`"100ms"` by default); `"0"` disables automatic restart. |
-| `opendut.raspberry-pi.spi.enable` | `bool` | Enables SPI device tree overlay and udev rules for `spidev0.0`. |
+| `opendut.raspberry-pi.spi.enable` | `bool` | Enables the Pi 4 SPI overlay or stages the Pi 5 RP1 SPI0 controller; provides udev rules for `spidev0.0` when that device exists. |

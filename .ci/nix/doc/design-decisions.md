@@ -81,12 +81,24 @@ Pi 5 uses `pkgs.linuxPackages` like Pi 4 to avoid vendor-kernel compilation
 when the mainline kernel is cached. The upstream openDuT Raspberry Pi module
 overrides `nixos-hardware`'s vendor-kernel default; the matching hardware module
 then selects its mainline RP1 initrd modules (`rp1_pci`, `pinctrl-rp1`).
-It uses the same firmware/U-Boot/extlinux image integration, but applies its
-display and CAN overlays under `[pi5]` without the Pi 4 CMA/audio workarounds.
+It uses the same firmware/U-Boot/extlinux integration, but replaces the vendor
+Pi 5 DTBs with those from the selected mainline kernel. Vendor DTBs lack the
+`clk_rp1_xosc` symbol required by the mainline RP1 driver and caused a boot-time
+RP1 fault and missing Ethernet on the first hardware test.
+
+The firmware package adapter stages both Pi 5 revision DTBs with the populated
+`rp1_nexus` bus; do not select the `-ovl-rp1` variant that defers bus creation
+until kernel probe. Mainline-compatible SPI0 and MCP2515 nodes are merged at
+build time because vendor CAN overlays target different symbols and use
+incompatible GPIO bindings. The adapter retains vendor boot files and overlay
+files but does not enable vendor CAN or VC4 overlays on Pi 5. Pi 5 accelerated
+display configuration remains outside this module's validated functionality.
+Both SD-image construction and live firmware activation consume the adapted
+package; no modification of the cached kernel or nixos-hardware is needed.
 Disable UART in Pi 5 firmware to prevent ghost input from interrupting U-Boot,
 matching the pinned nixpkgs aarch64 SD-image recommendation. This configuration
-has evaluation and rendered-firmware checks, but still needs physical boot
-and CAN validation; image derivation evaluation is not a boot test.
+has evaluation, rendered-firmware and staged-DTB checks, but the corrected
+image still needs physical boot and CAN validation.
 
 The vendor kernel builder also uses `bcm2712_defconfig`, four CPUs, a 5 MiB
 default CMA allocation, full preemption, and built-in NFS-root support.

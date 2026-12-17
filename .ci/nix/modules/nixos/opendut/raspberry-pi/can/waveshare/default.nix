@@ -53,8 +53,10 @@ in
     # Configure overlays via config.txt so the Raspberry Pi firmware applies them
     # https://github.com/NixOS/nixos-hardware/blob/919c16cf46a7acf9b44b2c2444bc39aa094eaa85/raspberry-pi/common/config-txt.nix
     # alongside vc4-kms-v3d before handing the device tree to U-Boot.
-    hardware.raspberry-pi.configtxt.settings.${boardFilter}.dtparam = [ "spi=on" ];
-    hardware.raspberry-pi.configtxt.deviceTreeOverlays.${boardFilter} =
+    hardware.raspberry-pi.configtxt.settings.${boardFilter}.dtparam = lib.mkIf (board != "pi-5") [
+      "spi=on"
+    ];
+    hardware.raspberry-pi.configtxt.deviceTreeOverlays.${boardFilter} = lib.mkIf (board != "pi-5") (
       if cfg.model == "mcp251xfd" then
         [
           # Equivalent to: dtoverlay=spi1-3cs,cs0_spidev=off
@@ -101,7 +103,8 @@ in
           }
         ]
       else
-        throw "Unsupported Waveshare CAN HAT model: ${cfg.model}";
+        throw "Unsupported Waveshare CAN HAT model: ${cfg.model}"
+    );
 
     # Enable systemd-networkd to manage network and CAN interfaces
     networking.useNetworkd = true;
