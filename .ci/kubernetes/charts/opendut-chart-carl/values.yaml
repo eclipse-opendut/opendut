@@ -113,6 +113,10 @@ config:
       validation:
         leeway:
           seconds: 60
+      jwk:
+        cache:
+          ttl:
+            seconds: 600
       client:
         id: "opendut-carl-client"
         scopes: 'kc-admin-api'
