@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 use std::ops::Not;
 use std::str::FromStr;
+use std::sync::Arc;
 use anyhow::Context;
 use tonic::service::Routes;
 use tonic_async_interceptor::async_interceptor;
@@ -19,8 +20,9 @@ use opendut_util::{pem, project, reqwest_client};
 use opendut_util::pem::{Pem, PemFromConfig};
 use auth::in_memory_cache::CustomInMemoryCache;
 
-use crate::auth::grpc_auth_layer::GrpcAuthenticationLayer;
+use crate::auth::grpc_auth_layer::{GrpcAuthenticationLayer, GrpcAuthLayerConfig};
 use crate::auth::json_web_key::JwkCacheValue;
+use crate::auth::validation::TokenValidationConfig;
 use crate::http::state::CarlInstallDirectory;
 use crate::resource::manager::{ResourceManager, ResourceManagerRef};
 use crate::startup::tls::TlsConfig;
@@ -149,12 +151,22 @@ async fn run(settings: LoadedConfig, get_resource_manager_ref: bool) -> anyhow::
             None => GrpcAuthenticationLayer::AuthDisabled,
             Some(oidc_client_ref) => {
                 let jwk_cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
+                let validation_leeway = std::time::Duration::from_secs(
+                    settings.get::<u64>("network.oidc.validation.leeway.seconds")?
+                );
+                let jwk_cache_ttl = std::time::Duration::from_secs(
+                    settings.get::<u64>("network.oidc.jwk.cache.ttl.seconds")?
+                );
 
-                GrpcAuthenticationLayer::GrpcAuthLayerEnabled {
-                    issuer_url: oidc_client_ref.inner.issuer_url.value().clone(),
-                    issuer_remote_url: oidc_client_ref.config.issuer_remote_url.value().clone(),
+                GrpcAuthenticationLayer::GrpcAuthLayerEnabled(Arc::new(GrpcAuthLayerConfig {
+                    validation: TokenValidationConfig {
+                        issuer_url: oidc_client_ref.inner.issuer_url.value().clone(),
+                        issuer_remote_url: oidc_client_ref.config.issuer_remote_url.value().clone(),
+                        validation_leeway,
+                        jwk_cache_ttl,
+                    },
                     cache: jwk_cache,
-                }
+                }))
             }
         };
 
