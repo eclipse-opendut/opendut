@@ -25,6 +25,7 @@ impl RunCli {
             .output_exit_ok()?;
 
         let output = String::from_utf8(output.stdout)?;
+        println!("{output}");
 
         Ok(output)
     }
