@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use serde::{Deserialize, Serialize};
 use crate::auth::{Claims, CurrentUser, MyAdditionalClaims};
@@ -22,10 +22,18 @@ pub enum ValidationError {
     Cache(String),
 }
 
+#[derive(Debug, Clone)]
+pub struct TokenValidationConfig {
+    pub issuer_url: Url,
+    pub issuer_remote_url: Url,
+    pub validation_leeway: Duration,
+    pub jwk_cache_ttl: Duration,
+}
+
 pub fn validate_token(
-    issuer_remote_url: Url,
+    issuer_remote_url: &Url,
     access_token: &str,
-    jwk: JsonWebKey,
+    jwk: &JsonWebKey,
     validation_leeway: Duration,
 ) -> Result<CurrentUser, ValidationError> {
     let mut validation = Validation::new(Algorithm::RS256);
@@ -52,36 +60,35 @@ pub fn validate_token(
 }
 
 pub async fn authorize_user(
-    issuer_url: Url,
-    issuer_remote_url: Url,
+    config: &TokenValidationConfig,
     access_token: &str,
     cache: CustomInMemoryCache<String, JwkCacheValue>,
     jwk_requester: impl JwkRequester,
-    validation_leeway: Duration,
 ) -> Result<CurrentUser, ValidationError> {
     
     // TODO:  additional DDOS prevention? token contains unknown kid -> refetch jwk, kid still unknown, malicious DDOS?, blacklist kid?
 
     let key_id = get_key_id(access_token)?;
+    let jwk_cache_ttl_secs = i64::try_from(config.jwk_cache_ttl.as_secs()).unwrap_or(i64::MAX);
 
     let jwk = match cache.get(&key_id) {
         Ok(Some(jwk_cache_value)) => {
             let timestamp_now = Timestamp::now().as_second();
-            if timestamp_now - jwk_cache_value.last_cached > SignedDuration::from_hours(24).as_secs() {
-                fetch_and_cache_jwk_from_idp(&issuer_url, key_id, jwk_requester, cache).await?
+            if timestamp_now - jwk_cache_value.last_cached >= jwk_cache_ttl_secs {
+                fetch_and_cache_jwk_from_idp(&config.issuer_url, key_id, jwk_requester, cache).await?
             } else {
                 jwk_cache_value.jwk
             }
         }
         Ok(None) => {
-            fetch_and_cache_jwk_from_idp(&issuer_url, key_id, jwk_requester, cache).await?
+            fetch_and_cache_jwk_from_idp(&config.issuer_url, key_id, jwk_requester, cache).await?
         }
         Err(error) => {
             return Err(ValidationError::Cache(format!("Failed to get cache entry: {error}")));
         }
     };
 
-    let validate_with_remote_issuer = validate_token(issuer_remote_url, access_token, jwk.clone(), validation_leeway);
+    let validate_with_remote_issuer = validate_token(&config.issuer_remote_url, access_token, &jwk, config.validation_leeway);
     match validate_with_remote_issuer {
         Ok(user) => {
             Ok(user)
@@ -89,7 +96,7 @@ pub async fn authorize_user(
         Err(error) => {
             // Fallback for dev/test environment
             if error.to_string().contains("InvalidIssuer") {
-                validate_token(issuer_url, access_token, jwk, validation_leeway)
+                validate_token(&config.issuer_url, access_token, &jwk, config.validation_leeway)
             } else {
                 Err(error)
             }
@@ -172,11 +179,12 @@ pub(crate) mod tests {
     use url::Url;
     use crate::auth::in_memory_cache::CustomInMemoryCache;
     use crate::auth::json_web_key::{JsonWebKey, JwkCacheValue, OidcJsonWebKeySet};
-    use crate::auth::validation::{authorize_user, JwkRequester, validate_token, ValidationError};
+    use crate::auth::validation::{authorize_user, JwkRequester, TokenValidationConfig, validate_token, ValidationError};
 
     const KEY_ID: &str = "test-signing-key-id";
     const ISSUER_URL: &str = "https://keycloak/realms/opendut/";
     pub(crate) const DEFAULT_LEEWAY: Duration = Duration::from_secs(60);
+    pub(crate) const DEFAULT_JWK_CACHE_TTL: Duration = Duration::from_secs(600);
 
     struct TestSigningKey {
         encoding_key: EncodingKey,
@@ -220,7 +228,7 @@ pub(crate) mod tests {
     fn test_validate_token() {
         let fixture = Fixture::new();
         let token = fixture.valid_token();
-        let user = validate_token(fixture.issuer_url, &token, fixture.jwk, DEFAULT_LEEWAY)
+        let user = validate_token(&fixture.issuer_url, &token, &fixture.jwk, DEFAULT_LEEWAY)
             .expect("valid token should pass validation");
         assert_that!(user.name, eq("opendut"));
     }
@@ -229,7 +237,7 @@ pub(crate) mod tests {
     fn test_validate_expired_token() {
         let fixture = Fixture::new();
         let expired_token = fixture.expired_token();
-        let result = validate_token(fixture.issuer_url, &expired_token, fixture.jwk, DEFAULT_LEEWAY);
+        let result = validate_token(&fixture.issuer_url, &expired_token, &fixture.jwk, DEFAULT_LEEWAY);
         assert!(result.is_err());
         assert_that!(result.err().unwrap().to_string(), contains_substring("ExpiredSignature"));
     }
@@ -243,17 +251,17 @@ pub(crate) mod tests {
         );
 
         let within_leeway = validate_token(
-            fixture.issuer_url.clone(),
+            &fixture.issuer_url,
             &recently_expired,
-            fixture.jwk.clone(),
+            &fixture.jwk,
             Duration::from_secs(60),
         );
         assert!(within_leeway.is_ok());
 
         let beyond_leeway = validate_token(
-            fixture.issuer_url,
+            &fixture.issuer_url,
             &recently_expired,
-            fixture.jwk,
+            &fixture.jwk,
             Duration::from_secs(10),
         );
         assert!(beyond_leeway.is_err());
@@ -268,12 +276,10 @@ pub(crate) mod tests {
         let jwk_requester = MockJwk { jwk: fixture.jwk_set_json.clone() };
 
         let result = authorize_user(
-            fixture.issuer_url,
-            fixture.issuer_remote_url,
+            &fixture.validation_config(),
             &token,
             cache.clone(),
             jwk_requester,
-            DEFAULT_LEEWAY,
         ).await;
 
         assert!(result.is_ok());
@@ -288,12 +294,10 @@ pub(crate) mod tests {
         let jwk_requester = MockJwk { jwk: fixture.jwk_set_json.clone() };
 
         let result = authorize_user(
-            fixture.issuer_url,
-            fixture.issuer_remote_url,
+            &fixture.validation_config(),
             &expired_token,
             cache,
             jwk_requester,
-            DEFAULT_LEEWAY,
         ).await;
 
         assert!(result.is_err());
@@ -307,12 +311,10 @@ pub(crate) mod tests {
         let jwk_requester = MockJwkError {};
 
         let result = authorize_user(
-            fixture.issuer_url,
-            fixture.issuer_remote_url,
+            &fixture.validation_config(),
             &token,
             fixture.up_to_date_cache.clone(),
             jwk_requester,
-            DEFAULT_LEEWAY,
         ).await;
 
         assert!(result.is_ok());
@@ -322,6 +324,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn test_authorize_user_with_jwk_cached_two_days_ago() {
         let fixture = Fixture::new();
+        let config = fixture.validation_config();
         let token = fixture.valid_token();
         let jwk_requester = MockJwk { jwk: fixture.jwk_set_json.clone() };
         let old_key_id = String::from("old-key");
@@ -329,12 +332,10 @@ pub(crate) mod tests {
         fixture.two_day_old_cache.insert(old_key_id.clone(), old_entry.clone()).unwrap();
 
         let result = authorize_user(
-            fixture.issuer_url.clone(),
-            fixture.issuer_remote_url.clone(),
+            &config,
             &token,
             fixture.two_day_old_cache.clone(),
             jwk_requester,
-            DEFAULT_LEEWAY,
         ).await;
 
         assert!(result.is_ok());
@@ -342,14 +343,50 @@ pub(crate) mod tests {
         assert!(refreshed.last_cached > old_entry.last_cached);
         assert!(fixture.two_day_old_cache.get(&old_key_id).unwrap().is_none());
         let cached_result = authorize_user(
-            fixture.issuer_url,
-            fixture.issuer_remote_url,
+            &config,
             &token,
             fixture.two_day_old_cache.clone(),
             MockJwkError {},
-            DEFAULT_LEEWAY,
         ).await;
         assert!(cached_result.is_ok(), "refreshed cache should be reused");
+    }
+
+    #[tokio::test]
+    async fn test_authorize_user_respects_configured_jwk_cache_ttl() {
+        let fixture = Fixture::new();
+        let token = fixture.valid_token();
+        let cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
+        let cached_two_minutes_ago = Timestamp::now().sub(SignedDuration::from_mins(2)).as_second();
+        cache.insert(
+            fixture.key_id.clone(),
+            JwkCacheValue { jwk: fixture.jwk.clone(), last_cached: cached_two_minutes_ago },
+        ).unwrap();
+
+        let long_ttl_config = TokenValidationConfig {
+            jwk_cache_ttl: Duration::from_secs(600),
+            ..fixture.validation_config()
+        };
+        let reused_result = authorize_user(
+            &long_ttl_config,
+            &token,
+            cache.clone(),
+            MockJwkError {},
+        ).await;
+        assert!(reused_result.is_ok(), "entry within TTL should be reused without refetching");
+
+        let short_ttl_config = TokenValidationConfig {
+            jwk_cache_ttl: Duration::from_secs(60),
+            ..fixture.validation_config()
+        };
+        let refreshed_result = authorize_user(
+            &short_ttl_config,
+            &token,
+            cache.clone(),
+            MockJwk { jwk: fixture.jwk_set_json.clone() },
+        ).await;
+        assert!(refreshed_result.is_ok(), "entry past TTL should be refreshed");
+        let refreshed = cache.get(&fixture.key_id).unwrap().unwrap();
+        assert!(refreshed.last_cached > cached_two_minutes_ago);
     }
 
     struct MockJwk {
@@ -412,6 +449,15 @@ pub(crate) mod tests {
                 jwk_set_json: signing_key.jwk_set_json.clone(),
                 up_to_date_cache,
                 two_day_old_cache,
+            }
+        }
+
+        pub fn validation_config(&self) -> TokenValidationConfig {
+            TokenValidationConfig {
+                issuer_url: self.issuer_url.clone(),
+                issuer_remote_url: self.issuer_remote_url.clone(),
+                validation_leeway: DEFAULT_LEEWAY,
+                jwk_cache_ttl: DEFAULT_JWK_CACHE_TTL,
             }
         }
 

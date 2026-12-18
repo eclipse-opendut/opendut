@@ -24,6 +24,7 @@ ca = "/etc/opendut/tls/ca.pem"
 [network.oidc]
 enabled = false
 validation.leeway.seconds = 60
+jwk.cache.ttl.seconds = 600
 
 [network.oidc.client]
 id = "tbd"
