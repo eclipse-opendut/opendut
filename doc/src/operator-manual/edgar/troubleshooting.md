@@ -4,7 +4,7 @@
 
 ### Symptom: Setup fails
 Something failed before the EDGAR Service even started.  
-See [EDGAR Setup Troubleshooting](setup.md#troubleshooting).
+See [EDGAR Setup Troubleshooting](../../user-manual/edgar/setup.md#troubleshooting).
 
 ### Symptom: EDGAR does not show up as online
 The web-UI or CLI lists an EDGAR not as healthy.  
