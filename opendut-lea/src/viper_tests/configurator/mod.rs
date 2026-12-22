@@ -1,3 +1,4 @@
+use crate::components::ViperExperimentalNotice;
 use crate::api::viper::{get_viper_test_run_descriptor, get_viper_test_suite_parameters, list_viper_source_descriptors};
 use std::collections::HashMap;
 use leptos::prelude::*;
@@ -170,6 +171,7 @@ pub fn ViperTestConfigurator() -> impl IntoView {
             breadcrumbs
             controls=view! { <Controls user_test_run_descriptor /> }
         >
+            <ViperExperimentalNotice />
             <Suspense
                 fallback=move || view! { <LoadingSpinner /> }
             >

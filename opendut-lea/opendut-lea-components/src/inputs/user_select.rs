@@ -14,6 +14,7 @@ pub fn UserSelect(
     getter: Signal<UserInputValue>,
     setter: SignalSetter<UserInputValue>,
     #[prop(into)] label: Signal<String>,
+    #[prop(into, default=Signal::from(false))] is_disabled: Signal<bool>,
 ) -> impl IntoView {
 
     let selected_value = move || {
@@ -46,6 +47,7 @@ pub fn UserSelect(
                     <select
                         aria-label=move || label.get()
                         prop:value=selected_value
+                        disabled=move || is_disabled.get()
                         on:change=move |ev| {
                             let target_value = event_target_value(&ev);
                             if target_value == initial_option.get() {
@@ -71,7 +73,12 @@ pub fn UserSelect(
                         />
                     </select>
                 </div>
-                <p class="help has-text-danger">{ help_text }</p>
+                <p
+                    class="help has-text-danger"
+                    class=("is-hidden", move || is_disabled.get() && !has_error())
+                >
+                    { help_text }
+                </p>
             </div>
         </div>
     }

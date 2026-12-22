@@ -1,3 +1,4 @@
+use crate::components::ViperExperimentalNotice;
 use crate::api::viper::list_viper_source_descriptors;
 mod row;
 
@@ -45,6 +46,7 @@ pub fn ViperSourcesOverview() -> impl IntoView {
                 </div>
             }
         >
+        <ViperExperimentalNotice />
         <InfoMessage
             text="A Source defines where to load your source code from, for defining the test behaviour."
         />
