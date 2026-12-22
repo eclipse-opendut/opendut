@@ -498,13 +498,13 @@ mod tests {
             "unexpected error for list_clients: {err:?}"
         );
 
-        let err = client.list_client_scopes().await.err().expect("expected 401 error");
+        let err = client.list_client_scopes().await.expect_err("expected 401 error");
         assert!(
             matches!(&err, RegistrationClientError::RequestError { error, .. } if error.contains("401")),
             "unexpected error for list_client_scopes: {err:?}"
         );
 
-        let err = client.find_client_uuid("edgar-1").await.err().expect("expected 401 error");
+        let err = client.find_client_uuid("edgar-1").await.expect_err("expected 401 error");
         assert!(
             matches!(&err, RegistrationClientError::RequestError { error, .. } if error.contains("401")),
             "unexpected error for find_client_uuid: {err:?}"
@@ -535,8 +535,7 @@ mod tests {
         let err = client
             .assign_scope_to_client("forbidden-client", "opendut-edge-api")
             .await
-            .err()
-            .expect("expected 403 error");
+            .expect_err("expected 403 error");
         assert!(
             matches!(&err, RegistrationClientError::RequestError { error, .. } if error.contains("403")),
             "unexpected error for assign_scope_to_client: {err:?}"
