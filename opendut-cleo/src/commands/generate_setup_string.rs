@@ -11,12 +11,12 @@ pub struct GenerateSetupStringCli {
 
 impl GenerateSetupStringCli {
 
-    pub async fn execute(self, carl: &mut CarlClient, cleo_oidc_client_id: String,) -> crate::Result<()> {
+    pub async fn execute(self, carl: &mut CarlClient) -> crate::Result<()> {
         let peer_id = self.id;
 
         let created_setup = carl
             .peers
-            .create_peer_setup(peer_id, cleo_oidc_client_id)
+            .create_peer_setup(peer_id)
             .await
             .map_err(|error| format!("Could not create setup string.\n  {error}"))?;
 

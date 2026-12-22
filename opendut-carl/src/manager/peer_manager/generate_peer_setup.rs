@@ -17,7 +17,8 @@ pub struct GeneratePeerSetupParams {
     pub ca: Pem,
     pub vpn: Vpn,
     pub oidc_registration_client: Option<RegistrationClientRef>,
-    pub user_id: UserId,
+    /// Authenticated owner of the generated OIDC client. Must be set when `oidc_registration_client` is set.
+    pub user_id: Option<UserId>,
 }
 
 impl Resources<'_> {
@@ -54,7 +55,9 @@ impl Resources<'_> {
                 let resource_id = peer_id.into();
                 debug!("Generating OIDC client for peer '{peer_name}' <{peer_id}>.");
                 let issuer_url = registration_client.config.issuer_remote_url.value().clone();
-                let client_credentials = registration_client.register_new_client_for_user(resource_id, params.user_id)
+                let user_id = params.user_id
+                    .ok_or_else(|| GeneratePeerSetupError::Internal { peer_id, peer_name: Clone::clone(&peer_name), cause: String::from("No authenticated user available to own the OIDC client.") })?;
+                let client_credentials = registration_client.register_new_client_for_user(resource_id, user_id)
                     .await
                     .map_err(|cause| GeneratePeerSetupError::Internal { peer_id, peer_name: Clone::clone(&peer_name), cause: cause.to_string() })?;
                 debug!("Successfully generated peer setup for peer '{peer_name}' <{peer_id}>. OIDC client_id='{}'.", client_credentials.client_id.clone().value());

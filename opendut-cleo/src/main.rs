@@ -381,8 +381,7 @@ async fn execute_command(commands: Commands, settings: &LoadedConfig) -> Result<
         }
         Commands::GenerateSetupString(implementation) => {
             let mut carl = create_carl_client(settings).await;
-            let cleo_oidc_client_id = get_cleo_oidc_client_id(settings).await;
-            implementation.execute(&mut carl, cleo_oidc_client_id).await?;
+            implementation.execute(&mut carl).await?;
         }
         Commands::DecodeSetupString(implementation) => {
             implementation.execute().await?;
@@ -512,11 +511,4 @@ pub async fn create_carl_client(config: &config::Config) -> CarlClient {
     ).await;
 
     carl_client
-}
-
-pub async fn get_cleo_oidc_client_id(config: &config::Config) -> String {
-    match config.get_string("network.oidc.client.id") {
-        Ok(id) => { id }
-        Err(_) => { String::from("cleoCli") }
-    }
 }

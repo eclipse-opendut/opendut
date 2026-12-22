@@ -12,7 +12,8 @@ pub struct GenerateCleoSetupParams {
     pub carl_url: Url,
     pub ca: Pem,
     pub oidc_registration_client: Option<RegistrationClientRef>,
-    pub user_id: UserId,
+    /// Authenticated owner of the generated OIDC client. Must be set when `oidc_registration_client` is set.
+    pub user_id: Option<UserId>,
 }
 
 #[tracing::instrument(skip_all, level="trace")]
@@ -29,7 +30,9 @@ pub async fn generate_cleo_setup(params: GenerateCleoSetupParams) -> Result<Cleo
             let resource_id = cleo_id.into();
             debug!("Generating OIDC client for CLEO: <{cleo_id}>.");
             let issuer_url = registration_client.config.issuer_remote_url.value().clone();
-            let client_credentials = registration_client.register_new_client_for_user(resource_id, params.user_id)
+            let user_id = params.user_id
+                .ok_or_else(|| GenerateCleoSetupError::Internal { cause: String::from("No authenticated user available to own the OIDC client.") })?;
+            let client_credentials = registration_client.register_new_client_for_user(resource_id, user_id)
                 .await
                 .map_err(|cause| GenerateCleoSetupError::Internal { cause: cause.to_string() })?;
             debug!("Successfully generated CLEO setup with id <{cleo_id}>. OIDC client_id='{}'.", client_credentials.client_id.clone().value());
@@ -78,7 +81,7 @@ mod tests {
             carl_url: Url::parse("https://example.com:1234").unwrap(),
             ca: get_cert(),
             oidc_registration_client: None,
-            user_id: UserId { value: String::from("testUser") },
+            user_id: None,
         };
 
         let cleo_setup = generate_cleo_setup(generate_cleo_setup_params).await?;
