@@ -4,7 +4,6 @@ use opendut_lea_components::{CopyToClipboardButton, ErrorMessage, ErrorText};
 use crate::components::{ButtonColor, ButtonState, SimpleButton, WarningMessage};
 use opendut_model::peer::PeerId;
 use crate::app::use_app_globals;
-use crate::user::UserAuthenticationSignal;
 
 #[component]
 pub fn GenerateSetupStringForm(kind: Signal<GenerateSetupStringKind>) -> impl IntoView {
@@ -19,13 +18,10 @@ pub fn GenerateSetupStringForm(kind: Signal<GenerateSetupStringKind>) -> impl In
         let kind = kind.get();
 
         async move {
-            let user = use_context::<UserAuthenticationSignal>().expect("UserAuthenticationSignal should be provided in the context.");
-            let user_id = user.get().username();
-
             if trigger {
                 let setup_string = match kind {
                     GenerateSetupStringKind::Edgar(peer_id) => {
-                        let setup = carl.peers.create_peer_setup(peer_id, user_id.clone()).await
+                        let setup = carl.peers.create_peer_setup(peer_id).await
                             .map_err(|error| {
                                 let error_description = client_error_description(
                                     &error,
@@ -43,7 +39,7 @@ pub fn GenerateSetupStringForm(kind: Signal<GenerateSetupStringKind>) -> impl In
                             })?
                     },
                     GenerateSetupStringKind::Cleo => {
-                        let setup = carl.peers.create_cleo_setup(user_id.clone()).await
+                        let setup = carl.peers.create_cleo_setup().await
                             .map_err(|error| {
                                 let error_description = client_error_description(
                                     &error,

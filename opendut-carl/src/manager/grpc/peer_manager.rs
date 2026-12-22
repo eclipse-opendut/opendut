@@ -9,6 +9,7 @@ use tonic::{Request, Response, Status};
 use tracing::{error, trace};
 use url::Url;
 use opendut_util::pem::Pem;
+use crate::auth::CurrentUser;
 use crate::manager::grpc::extract;
 use crate::manager::peer_manager;
 use crate::manager::peer_manager::{DeletePeerDescriptorError, DeletePeerDescriptorParams, GenerateCleoSetupParams, GeneratePeerSetupError, GeneratePeerSetupParams, StorePeerDescriptorError, StorePeerDescriptorParams};
@@ -48,6 +49,18 @@ impl PeerManagerFacade {
 
     pub fn into_grpc_service(self) -> super::web::CorsGrpcWeb<PeerManagerServer<Self>> {
         super::web::enable(PeerManagerServer::new(self))
+    }
+
+    /// Determines the owner of newly registered OIDC clients from the authenticated caller (the `sub` claim),
+    /// never from the request body. Returns `None` when authentication is disabled.
+    fn authenticated_user_id<T>(&self, request: &Request<T>) -> Result<Option<UserId>, Status> {
+        if self.oidc_registration_client.is_none() {
+            return Ok(None);
+        }
+        let current_user = request.extensions().get::<CurrentUser>()
+            .ok_or_else(|| Status::unauthenticated("CARL says, no authenticated user found for this request!"))?;
+
+        Ok(Some(UserId { value: current_user.claims.subject().as_str().to_owned() }))
     }
 }
 
@@ -290,9 +303,9 @@ impl PeerManagerService for PeerManagerFacade {
     async fn generate_peer_setup(&self, request: Request<GeneratePeerSetupRequest>) -> Result<Response<GeneratePeerSetupResponse>, Status> { // TODO: Refactor error types.
         trace!("Received request to generate peer setup.");
 
+        let user_id = self.authenticated_user_id(&request)?;
         let request = request.into_inner();
         let peer_id: PeerId = extract!(request.peer)?;
-        let user_id = UserId { value: request.user_id };
 
         let result = self.resource_manager.resources(async |resources| {
                 resources.generate_peer_setup(GeneratePeerSetupParams {
@@ -326,15 +339,15 @@ impl PeerManagerService for PeerManagerFacade {
     async fn generate_cleo_setup(&self, request: Request<GenerateCleoSetupRequest>) -> Result<Response<GenerateCleoSetupResponse>, Status> {
         trace!("Received request to generate CLEO Setup information.");
 
-        let request = request.into_inner();
-        
+        let user_id = self.authenticated_user_id(&request)?;
+
         let cleo_id = CleoId::random();
         let result = peer_manager::generate_cleo_setup(GenerateCleoSetupParams {
                 cleo: cleo_id,
                 carl_url: Clone::clone(&self.carl_url),
                 ca: Clone::clone(&self.ca),
                 oidc_registration_client: self.oidc_registration_client.clone(),
-                user_id: UserId { value: request.user_id },
+                user_id,
             }).await
             .log_api_err()
             .map_err(opendut_carl_api::carl::peer::CreateCleoSetupError::from);

@@ -250,7 +250,9 @@ message ListPeerStatesFailureInternal {
 //
 message GeneratePeerSetupRequest {
   opendut.model.peer.PeerId peer = 1;
-  string user_id = 2;
+  // Formerly `user_id`. The owner is now derived from the authenticated caller.
+  reserved 2;
+  reserved "user_id";
 }
 
 message GeneratePeerSetupResponse {
@@ -285,7 +287,9 @@ message GeneratePeerSetupFailureInternal {
 // GenerateCleoSetupRequest
 //
 message GenerateCleoSetupRequest {
-  string user_id = 2;
+  // Formerly `user_id`. The owner is now derived from the authenticated caller.
+  reserved 2;
+  reserved "user_id";
 }
 
 message GenerateCleoSetupResponse {

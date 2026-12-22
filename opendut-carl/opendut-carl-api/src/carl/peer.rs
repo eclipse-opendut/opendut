@@ -331,10 +331,9 @@ mod client {
             }
         }
         
-        pub async fn create_peer_setup(&mut self, peer_id: PeerId, user_id: String) -> Result<PeerSetup, ClientError<CreatePeerSetupError>> {
+        pub async fn create_peer_setup(&mut self, peer_id: PeerId) -> Result<PeerSetup, ClientError<CreatePeerSetupError>> {
             let request = tonic::Request::new(peer_manager::GeneratePeerSetupRequest {
                 peer: Some(peer_id.into()),
-                user_id,
             });
 
             let response = self.inner.generate_peer_setup(request).await?
@@ -352,12 +351,8 @@ mod client {
             }
         }
 
-        pub async fn create_cleo_setup(&mut self, user_id: String) -> Result<CleoSetup, ClientError<CreateCleoSetupError>> {
-            let request = tonic::Request::new(
-                peer_manager::GenerateCleoSetupRequest {
-                    user_id
-                }
-            );
+        pub async fn create_cleo_setup(&mut self) -> Result<CleoSetup, ClientError<CreateCleoSetupError>> {
+            let request = tonic::Request::new(peer_manager::GenerateCleoSetupRequest {});
 
             let response = self.inner.generate_cleo_setup(request).await?
                 .into_inner();
