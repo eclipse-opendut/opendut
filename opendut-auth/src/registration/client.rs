@@ -44,7 +44,7 @@ pub enum RegistrationClientError {
         message: String,
         #[source] cause: Box<dyn std::error::Error + Send + Sync>,
     },
-    #[error("Failed to register new client")]
+    #[error("Failed to register new client: {cause}")]
     Registration {
         #[source] cause: WrappedClientRegistrationError,
     },
@@ -153,20 +153,19 @@ impl RegistrationClient {
             .map_err(|cause| RegistrationClientError::InvalidConfiguration { error: format!("Invalid admin api endpoint for issuer. {cause}") })?;
         let request = self.create_http_request_with_auth_token(&enumerate_clients_uri, http::Method::GET).await?;
 
-        let response = async_http_client(&self.inner.reqwest_client, request).await;
-        match response {
-            Ok(response) => {
-                 let clients: Clients = serde_json::from_slice(response.body())
-                     .map_err(|cause| {
-                         error!("Could not deserialize client list from keycloak: {:?}\nBody:\n{}", cause, String::from_utf8_lossy(response.body()));
-                         RegistrationClientError::InvalidConfiguration { error: format!("Could not deserialize response body. {cause}") }
-                     })?;
-                 Ok(clients)
-            }
-            Err(error) => {
-                 Err(RegistrationClientError::RequestError { error: "OIDC client list request failed!".to_string(), cause: Box::new(error) })
-            }
-        }
+        let response = async_http_client(&self.inner.reqwest_client, request).await
+            .map_err(|error| RegistrationClientError::RequestError {
+                error: "OIDC client list request failed!".to_string(),
+                cause: Box::new(error),
+            })?;
+        let response = Self::ensure_success_status(response, "OIDC client list request failed")?;
+
+        let clients: Clients = serde_json::from_slice(response.body())
+            .map_err(|cause| {
+                error!("Could not deserialize client list from keycloak: {:?}\nBody:\n{}", cause, String::from_utf8_lossy(response.body()));
+                RegistrationClientError::InvalidConfiguration { error: format!("Could not deserialize response body. {cause}") }
+            })?;
+        Ok(clients)
     }
 
     pub async fn delete_client_by_resource_id(&self, resource_id: Id) -> Result<Clients, RegistrationClientError> {
@@ -179,10 +178,19 @@ impl RegistrationClient {
             match self.delete_client(&client.client_id).await {
                 Ok(response) => {
                     if response.status().is_success().not() {
+                        error!(
+                            "Failed to delete OIDC client '{}': HTTP {} - {}",
+                            client.client_id,
+                            response.status(),
+                            String::from_utf8_lossy(response.body()).trim()
+                        );
                         failed_deletion_clients.push(client.client_id)
                     }
                 }
-                Err(_) => { failed_deletion_clients.push(client.client_id) }
+                Err(error) => {
+                    error!("Failed to delete OIDC client '{}': {error}", client.client_id);
+                    failed_deletion_clients.push(client.client_id)
+                }
             };
         }
 
@@ -227,14 +235,11 @@ impl RegistrationClient {
                 cause: Box::new(error)
             })?;
 
-        if response.status().is_success() {
-            Ok(())
-        } else {
-            Err(RegistrationClientError::RequestError {
-                error: format!("Failed to assign scope '{scope_name}' to client '{keycloak_client_uuid}': HTTP {}", response.status()),
-                cause: format!("HTTP {}", response.status()).into()
-            })
-        }
+        Self::ensure_success_status(
+            response,
+            &format!("Failed to assign scope '{scope_name}' to client '{keycloak_client_uuid}'"),
+        )?;
+        Ok(())
     }
 
     pub async fn list_client_scopes(&self) -> Result<Vec<KeycloakClientScope>, RegistrationClientError> {
@@ -249,6 +254,7 @@ impl RegistrationClient {
                 error: "Failed to list client scopes".to_string(),
                 cause: Box::new(error)
             })?;
+        let response = Self::ensure_success_status(response, "Failed to list client scopes")?;
 
         let scopes: Vec<KeycloakClientScope> = serde_json::from_slice(response.body())
             .map_err(|cause| {
@@ -274,6 +280,7 @@ impl RegistrationClient {
                 error: format!("Failed to look up client '{oauth_client_id}'"),
                 cause: Box::new(error)
             })?;
+        let response = Self::ensure_success_status(response, &format!("Failed to look up client '{oauth_client_id}'"))?;
 
         let clients: Vec<Client> = serde_json::from_slice(response.body())
             .map_err(|cause| {
@@ -287,6 +294,25 @@ impl RegistrationClient {
             .find(|c| c.client_id == oauth_client_id)
             .map(|c| c.id)
             .ok_or(RegistrationClientError::ClientNotFound)
+    }
+
+    fn ensure_success_status(response: HttpResponse, context: &str) -> Result<HttpResponse, RegistrationClientError> {
+        if response.status().is_success() {
+            Ok(response)
+        } else {
+            let status = response.status();
+            let body = String::from_utf8_lossy(response.body()).trim().to_string();
+            let detail = if body.is_empty() {
+                format!("HTTP {status}")
+            } else {
+                format!("HTTP {status} - {body}")
+            };
+            error!("{context}: {detail}");
+            Err(RegistrationClientError::RequestError {
+                error: format!("{context}: {detail}"),
+                cause: detail.into(),
+            })
+        }
     }
 
     async fn create_http_request_with_auth_token(&self, issuer_remote_url: &Url, http_method: http::Method) -> Result<HttpRequest, RegistrationClientError> {
@@ -346,4 +372,174 @@ pub struct Client {
 pub struct KeycloakClientScope {
     pub id: String,
     pub name: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use oauth2::{ClientId, ClientSecret, RedirectUrl};
+    use openidconnect::RegistrationUrl;
+    use crate::confidential::client::ConfidentialClient;
+    use crate::confidential::config::{OidcClientConfig, OidcConfidentialClientConfig};
+    use crate::confidential::IssuerUrl;
+    use super::*;
+
+    struct MockKeycloakServer {
+        base_url: String,
+        stop: Arc<AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl MockKeycloakServer {
+        fn start<F>(handler: F) -> Self
+        where
+            F: Fn(&str, &str) -> (u16, &'static str, &'static str) + Send + Sync + 'static,
+        {
+            let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock server");
+            listener.set_nonblocking(true).expect("set nonblocking");
+            let addr = listener.local_addr().expect("local addr");
+            let stop = Arc::new(AtomicBool::new(false));
+            let stop_clone = Arc::clone(&stop);
+            let handler = Arc::new(handler);
+
+            let handle = std::thread::spawn(move || {
+                while !stop_clone.load(Ordering::Relaxed) {
+                    match listener.accept() {
+                        Ok((mut stream, _)) => {
+                            stream.set_nonblocking(false).ok();
+                            let mut buf = [0u8; 4096];
+                            let n = stream.read(&mut buf).unwrap_or(0);
+                            if n == 0 {
+                                continue;
+                            }
+                            let req = String::from_utf8_lossy(&buf[..n]);
+                            let first_line = req.lines().next().unwrap_or("");
+                            let mut parts = first_line.split_whitespace();
+                            let method = parts.next().unwrap_or("");
+                            let path = parts.next().unwrap_or("");
+
+                            let (status, reason, body) = if path.ends_with("/protocol/openid-connect/token") {
+                                (
+                                    200,
+                                    "OK",
+                                    r#"{"access_token":"mock-token","token_type":"Bearer","expires_in":300}"#,
+                                )
+                            } else {
+                                handler(method, path)
+                            };
+
+                            let resp = format!(
+                                "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                                body.len()
+                            );
+                            let _ = stream.write_all(resp.as_bytes());
+                        }
+                        Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                            std::thread::sleep(std::time::Duration::from_millis(5));
+                        }
+                        Err(_) => break,
+                    }
+                }
+            });
+
+            Self {
+                base_url: format!("http://{addr}"),
+                stop,
+                handle: Some(handle),
+            }
+        }
+
+        fn registration_client(&self) -> RegistrationClientRef {
+            let issuer_url = IssuerUrl::try_from(format!("{}/realms/opendut/", self.base_url).as_str()).unwrap();
+            let issuer_admin_url = IssuerUrl::try_from(format!("{}/admin/realms/opendut/", self.base_url).as_str()).unwrap();
+            let reqwest_client = reqwest::Client::builder().no_proxy().build().unwrap();
+            let client_config = OidcClientConfig::Confidential(OidcConfidentialClientConfig::new(
+                ClientId::new("opendut-carl-client".to_string()),
+                ClientSecret::new("secret".to_string()),
+                issuer_url.clone(),
+                vec![],
+            ));
+            let confidential = ConfidentialClient::from_client_config(client_config, reqwest_client).unwrap();
+            let config = RegistrationClientConfig {
+                issuer_url: issuer_url.clone(),
+                issuer_remote_url: issuer_url.clone(),
+                peer_credentials: None,
+                device_redirect_url: RedirectUrl::new(DEVICE_REDIRECT_URL.to_string()).unwrap(),
+                client_home_base_url: ResourceHomeUrl::new(Url::parse("https://opendut.local/resources/").unwrap()),
+                registration_url: RegistrationUrl::from_url(issuer_url.value().join("clients-registrations/openid-connect").unwrap()),
+                issuer_admin_url,
+            };
+            RegistrationClient::new(config, confidential)
+        }
+    }
+
+    impl Drop for MockKeycloakServer {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::Relaxed);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn admin_api_unauthorized_surfaces_http_status_error() {
+        let server = MockKeycloakServer::start(|_method, _path| {
+            (401, "Unauthorized", r#"{"error":"HTTP 401 Unauthorized"}"#)
+        });
+        let client = server.registration_client();
+
+        let err = client.list_clients().await.err().expect("expected 401 error");
+        assert!(
+            matches!(&err, RegistrationClientError::RequestError { error, .. } if error.contains("401")),
+            "unexpected error for list_clients: {err:?}"
+        );
+
+        let err = client.list_client_scopes().await.err().expect("expected 401 error");
+        assert!(
+            matches!(&err, RegistrationClientError::RequestError { error, .. } if error.contains("401")),
+            "unexpected error for list_client_scopes: {err:?}"
+        );
+
+        let err = client.find_client_uuid("edgar-1").await.err().expect("expected 401 error");
+        assert!(
+            matches!(&err, RegistrationClientError::RequestError { error, .. } if error.contains("401")),
+            "unexpected error for find_client_uuid: {err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn assign_scope_surfaces_http_status_error_and_succeeds_on_2xx() {
+        let server = MockKeycloakServer::start(|method, path| match (method, path) {
+            ("GET", "/admin/realms/opendut/client-scopes/") => (
+                200,
+                "OK",
+                r#"[{"id":"scope-uuid-1","name":"opendut-edge-api"}]"#,
+            ),
+            ("PUT", "/admin/realms/opendut/clients/ok-client/default-client-scopes/scope-uuid-1") => {
+                (204, "No Content", "")
+            }
+            ("PUT", _) => (403, "Forbidden", r#"{"error":"HTTP 403 Forbidden"}"#),
+            _ => (404, "Not Found", ""),
+        });
+        let client = server.registration_client();
+
+        client
+            .assign_scope_to_client("ok-client", "opendut-edge-api")
+            .await
+            .expect("204 No Content should succeed");
+
+        let err = client
+            .assign_scope_to_client("forbidden-client", "opendut-edge-api")
+            .await
+            .err()
+            .expect("expected 403 error");
+        assert!(
+            matches!(&err, RegistrationClientError::RequestError { error, .. } if error.contains("403")),
+            "unexpected error for assign_scope_to_client: {err:?}"
+        );
+    }
 }

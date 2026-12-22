@@ -25,7 +25,9 @@ main() {
   # backend client NETBIRD_IDP_MGMT_CLIENT_ID, NETBIRD_IDP_MGMT_CLIENT_SECRET
   create_secret_client "netbird-backend" "$NETBIRD_MANAGEMENT_CLIENT_SECRET" "netbird"
   client__assign_service_account_role "netbird-backend" "realm-management" "view-users" "netbird"
+  client__add_client_role_scope_mapping "netbird-backend" "realm-management" "view-users" "netbird"
   add_client_scope_to_client "netbird-backend" "api" "netbird"
+  add_client_scope_to_client "netbird-backend" "kc-admin-api" "netbird"
 
   # Create realm for opendut
   export REALM_OPENDUT="opendut"
@@ -40,9 +42,11 @@ main() {
   create_client_scope_groups "$GROUP_SCOPE_NAME" "$REALM_OPENDUT"
   add_client_scope_to_client "opendut-lea-client" "$GROUP_SCOPE_NAME" "$REALM_OPENDUT"
   update_existing_client_scope_realm_roles "roles" "$REALM_OPENDUT"
+  client_scope_add_audience "roles" "Audience for openDuT" "account" "$REALM_OPENDUT"
 
   # Create keycloak client for opendut-carl
   create_secret_client "opendut-carl-client" "$OPENDUT_CARL_NETWORK_OIDC_CLIENT_SECRET" "$REALM_OPENDUT"
+  add_client_scope_to_client "opendut-carl-client" "kc-admin-api" "$REALM_OPENDUT"
 
   # Create keycloak realm user groups
   create_realm_group testgroup "$REALM_OPENDUT"
@@ -51,6 +55,8 @@ main() {
   # Create keycloak realm user roles
   create_realm_role testrole "$REALM_OPENDUT"
   create_realm_role managerrole "$REALM_OPENDUT"
+  client__add_realm_role_scope_mapping "opendut-lea-client" "testrole" "$REALM_OPENDUT"
+  client__add_realm_role_scope_mapping "opendut-lea-client" "managerrole" "$REALM_OPENDUT"
 
   # Create keycloak realm test users: username, password, group, role
   create_user opendut "$OPENDUT_USER_OPENDUT_PASSWORD" testgroup testrole "$REALM_OPENDUT"
@@ -74,6 +80,7 @@ main() {
   kcadm add-roles -r "$REALM_OPENDUT" --uusername service-account-opendut-carl-client --rolename carl-admin
   # Add keycloak-internal-role realm-admin to realm-role carl-admin. This is an all-powerful role, use with caution.
   make_realm_role_admin "carl-admin" "$REALM_OPENDUT"
+  client__add_realm_role_scope_mapping "opendut-carl-client" "carl-admin" "$REALM_OPENDUT"
 
   # Provisioning done signal for opendut-theo
   echo "Keycloak provisioned"

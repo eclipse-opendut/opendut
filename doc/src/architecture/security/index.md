@@ -37,8 +37,9 @@ CARL enforces OAuth scopes on each gRPC endpoint to restrict which clients can a
 
 * `opendut-admin-api`: Required to access the management API (cluster manager, peer manager). Assigned to CLEO and LEA clients.
 * `opendut-edge-api`: Required to access the edge API (peer messaging broker). Assigned to EDGAR clients.
+* `kc-admin-api`: Built-in Keycloak scope required (in Keycloak 26.8.2+) for service-account tokens accessing the Keycloak Admin REST API. Assigned to `opendut-carl-client` (in the `opendut` realm) and `netbird-backend` (in the `netbird` realm).
 
-These scopes are created and assigned to clients automatically during provisioning (`provision.sh`) and at client registration time (CARL startup migration for existing clients).
+These scopes are created and assigned to clients automatically during provisioning (`provision.sh`) and at client registration time (CARL startup migration for existing clients). Provisioned and dynamically registered clients disable `fullScopeAllowed` and rely on explicit role scope mappings and audience mappers rather than inheriting all realm/client roles.
 
 
 ### Client applications

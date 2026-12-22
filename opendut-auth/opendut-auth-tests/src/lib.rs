@@ -43,7 +43,7 @@ pub async fn confidential_carl_client() -> ConfidentialClientRef {
         ClientId::new("opendut-carl-client".to_string()),
         ClientSecret::new(expect_env_var("OPENDUT_CARL_NETWORK_OIDC_CLIENT_SECRET")),
         issuer_url,
-        vec![],
+        vec![oauth2::Scope::new(opendut_auth::types::SCOPE_KC_ADMIN_API.to_string())],
     ));
 
     ConfidentialClient::from_client_config(client_config, localenv_reqwest_client)
