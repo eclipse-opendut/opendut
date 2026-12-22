@@ -151,12 +151,10 @@ async fn run(settings: LoadedConfig, get_resource_manager_ref: bool) -> anyhow::
             None => GrpcAuthenticationLayer::AuthDisabled,
             Some(oidc_client_ref) => {
                 let jwk_cache: CustomInMemoryCache<String, JwkCacheValue> = CustomInMemoryCache::new();
-                let validation_leeway = std::time::Duration::from_secs(
-                    settings.get::<u64>("network.oidc.validation.leeway.seconds")?
-                );
-                let jwk_cache_ttl = std::time::Duration::from_secs(
-                    settings.get::<u64>("network.oidc.jwk.cache.ttl.seconds")?
-                );
+                let (validation_leeway, jwk_cache_ttl) = TokenValidationConfig::validated_durations(
+                    settings.get::<u64>("network.oidc.validation.leeway.seconds")?,
+                    settings.get::<u64>("network.oidc.jwk.cache.ttl.seconds")?,
+                )?;
 
                 GrpcAuthenticationLayer::GrpcAuthLayerEnabled(Arc::new(GrpcAuthLayerConfig {
                     validation: TokenValidationConfig {

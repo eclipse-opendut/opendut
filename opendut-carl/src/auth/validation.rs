@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::ops::RangeInclusive;
 use std::time::Duration;
 use jiff::Timestamp;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
@@ -28,6 +29,33 @@ pub struct TokenValidationConfig {
     pub issuer_remote_url: Url,
     pub validation_leeway: Duration,
     pub jwk_cache_ttl: Duration,
+}
+
+/// Allowed range for the clock-skew leeway applied to token expiration.
+/// Larger values would effectively defeat expiration checks.
+pub const VALIDATION_LEEWAY_RANGE_SECS: RangeInclusive<u64> = 0..=300;
+/// Allowed range for the JWK cache TTL.
+/// Too low causes an IdP request on (nearly) every call, too high delays key rotation/revocation.
+pub const JWK_CACHE_TTL_RANGE_SECS: RangeInclusive<u64> = 10..=86_400;
+
+impl TokenValidationConfig {
+    /// Validates the configured values against the allowed ranges and converts them to durations.
+    /// Returns `(validation_leeway, jwk_cache_ttl)`.
+    pub fn validated_durations(leeway_secs: u64, jwk_cache_ttl_secs: u64) -> Result<(Duration, Duration), ValidationError> {
+        if !VALIDATION_LEEWAY_RANGE_SECS.contains(&leeway_secs) {
+            return Err(ValidationError::Configuration(format!(
+                "Invalid 'network.oidc.validation.leeway.seconds' = {leeway_secs}: must be between {} and {} seconds.",
+                VALIDATION_LEEWAY_RANGE_SECS.start(), VALIDATION_LEEWAY_RANGE_SECS.end()
+            )));
+        }
+        if !JWK_CACHE_TTL_RANGE_SECS.contains(&jwk_cache_ttl_secs) {
+            return Err(ValidationError::Configuration(format!(
+                "Invalid 'network.oidc.jwk.cache.ttl.seconds' = {jwk_cache_ttl_secs}: must be between {} and {} seconds.",
+                JWK_CACHE_TTL_RANGE_SECS.start(), JWK_CACHE_TTL_RANGE_SECS.end()
+            )));
+        }
+        Ok((Duration::from_secs(leeway_secs), Duration::from_secs(jwk_cache_ttl_secs)))
+    }
 }
 
 pub fn validate_token(
@@ -223,6 +251,17 @@ pub(crate) mod tests {
             jwk_set_json,
         }
     });
+
+    #[test]
+    fn test_config_bounds() {
+        assert!(TokenValidationConfig::validated_durations(60, 600).is_ok());
+        assert!(TokenValidationConfig::validated_durations(0, 10).is_ok());
+        assert!(TokenValidationConfig::validated_durations(300, 86_400).is_ok());
+        assert!(TokenValidationConfig::validated_durations(301, 600).is_err());
+        assert!(TokenValidationConfig::validated_durations(60, 9).is_err());
+        assert!(TokenValidationConfig::validated_durations(60, 0).is_err());
+        assert!(TokenValidationConfig::validated_durations(60, 86_401).is_err());
+    }
 
     #[test]
     fn test_validate_token() {
