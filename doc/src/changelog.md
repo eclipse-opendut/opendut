@@ -29,23 +29,54 @@ Always create a database backup before upgrading CARL.
   Two new Keycloak client scopes are introduced: `opendut-admin-api` (for CLEO and LEA) and `opendut-edge-api` (for EDGAR).
   CARL enforces the required scope on each gRPC endpoint at startup.
   Existing EDGAR and CLEO clients registered before this change are automatically migrated on the next CARL startup.
+  (Thanks to [@sdv-infy](https://github.com/sdv-infy)!)
+* CARL:
+  * Serve the openDuT documentation, which is now bundled into the CARL release archive.
+  * Refuse to delete a peer which is used by a VIPER test.
+  * Return structured errors when retrieving or listing cluster descriptors, cluster deployments, cluster peer states and devices, and when generating peer and CLEO setups.
+* CLEO:
+  * Added commands to create, list, describe and delete VIPER sources, VIPER test runs and VIPER test run deployments (requires the `viper` feature).
+  * Added support for VIPER source and VIPER test run descriptors in `cleo apply`.
+  * Show CARL's version when calling `opendut-cleo --version`.
+* LEA:
+  * Added a link to the documentation in the sidebar.
+  * Added editing of network interfaces in the `PeerConfigurator`.
+  * Disable deleting a network interface while it is in use.
+  * Display CARL's error messages in all views when a request fails.
+  * Show a tooltip when a peer or VIPER source cannot be deleted because it is used by a VIPER test.
+  * Added help texts describing openDuT concepts to the overview and configurator views.
+  * Redesigned the About page (including a button to copy the revision) and the user profile page.
+  * Show loading states when triggering cluster and VIPER test run deployments and when duplicating a VIPER test.
+  * Redirect resource and configure URLs to the general configuration page.
+* Release archives now include SBOM files, and LEA uses SPDX files to display licenses.
+* `cargo-ci`:
+  * Added `cargo edgar` command for running EDGAR locally.
+  * Added `cargo ci carl-viper push-samples` to apply VIPER sample descriptors and host a sample test suite.
 
 ### Fixed
 * CARL:
-  * Enforce `exp` claim validation on OIDC bearer access tokens in CARL's gRPC authentication interceptor, with configurable clock-skew leeway (`network.oidc.validation.leeway.seconds`, default `60`).
-  * Share the JWK cache across gRPC requests and make its TTL configurable (`network.oidc.jwk.cache.ttl.seconds`, default `600`).
+  * Enforce `exp` claim validation on OIDC bearer access tokens in CARL's gRPC authentication interceptor, with configurable clock-skew leeway (`network.oidc.validation.leeway.seconds`, default `60`, allowed `0`–`300`).
+  * Share the JWK cache across gRPC requests and make its TTL configurable (`network.oidc.jwk.cache.ttl.seconds`, default `600`, allowed `10`–`86400`). CARL refuses to start if either value is out of range.
   * Reject malformed `authorization` headers (missing space, empty token, non-`Bearer` scheme, or extra spaces) with `UNAUTHENTICATED` instead of panicking.
-* CARL / Localenv: Fixed the CARL Docker healthcheck to use mTLS client certificates when mTLS is enabled.
+  * Store an empty peer location as unset instead of an empty string.
+* CARL / Localenv: Fixed the CARL Docker healthcheck to use mTLS client certificates when mTLS is enabled and documented the mTLS setup. (Thanks to [@sdv-infy](https://github.com/sdv-infy)!)
 * EDGAR / NetBird:
   * Disabled NetBird DNS management (`--disable-dns`) during `netbird up`.
   * Disabled NetBird lazy connections (`NB_LAZY_CONN=off`) so peer WireGuard tunnels are always established eagerly.
 * LEA:
   * Fixed a reactivity bug when deploying and undeploying a cluster.
   * Fixed warnings caused by using reactive signals outside a reactive tracking context.
+  * Fixed components re-rendering after an access token refresh.
+  * Fixed the URL input field of the VIPER source configurator re-rendering after every keystroke.
+* CLEO:
+  * Fixed the output of `describe cluster-descriptor`.
+  * Display errors instead of panicking when serializing output or reading a file fails.
 * `viper-py`: Adapted assertion failure error messages to match CPython.
-* `cargo-ci`: Propagate non-zero exit codes when running sub-packages (e.g. `cargo cleo`).
+* `cargo-ci`:
+  * Propagate non-zero exit codes when running sub-packages (e.g. `cargo cleo`).
+  * Fixed interactive commands not printing `stdout`.
 * Security / Dependencies:
-  * Updated Keycloak in Localenv to version `26.8.4` (from `26.7.2`), addressing numerous security vulnerabilities fixed across Keycloak [26.8.1](https://github.com/keycloak/keycloak/releases/tag/26.8.1), [26.8.2](https://github.com/keycloak/keycloak/releases/tag/26.8.2), [26.8.3](https://github.com/keycloak/keycloak/releases/tag/26.8.3), and [26.8.4](https://github.com/keycloak/keycloak/releases/tag/26.8.4), including:
+  * Updated Keycloak in Localenv to version `26.8.4` (from `26.2.5` in openDuT `v0.10.2`), addressing numerous security vulnerabilities fixed across Keycloak [26.8.1](https://github.com/keycloak/keycloak/releases/tag/26.8.1), [26.8.2](https://github.com/keycloak/keycloak/releases/tag/26.8.2), [26.8.3](https://github.com/keycloak/keycloak/releases/tag/26.8.3), and [26.8.4](https://github.com/keycloak/keycloak/releases/tag/26.8.4), including:
     * [CVE-2026-127227](https://nvd.nist.gov/vuln/detail/CVE-2026-127227) (fixed in `26.8.3`): Critical account takeover in identity provider broker login flows, allowing an attacker with a valid brokered account to log in as any local user (including realm administrators) without their password or MFA.
     * [CVE-2026-18963](https://access.redhat.com/security/cve/cve-2026-18963) (fixed in `26.8.1`): Critical unauthenticated account takeover via reset-credentials flow bypass (not exploitable in openDuT's default configuration where password reset is disabled).
     * Additional authentication, OIDC, PKCE, and Dynamic Client Registration security fixes in `26.8.2`–`26.8.4` (including `CVE-2026-114461`, `CVE-2026-125652`, `CVE-2026-133221`, `CVE-2026-133434`, and `CVE-2026-109081`).
@@ -55,15 +86,39 @@ Always create a database backup before upgrading CARL.
     * Disabled `fullScopeAllowed` on provisioned Keycloak clients, added an explicit `account` audience mapper to the `roles` client scope in the `opendut` realm, and configured explicit role scope mappings for clients requiring realm or client roles (`opendut-carl-client`, `opendut-lea-client`, `netbird-backend`).
     * Checked HTTP response status codes in `RegistrationClient` (`opendut-auth`) before deserializing Keycloak Admin REST API responses so `401`/`403` errors are surfaced clearly.
   * Updated Localenv container images (`postgres:14.24`, `traefik:v3.7.16`, `prometheus:v3.15.1`, `tempo:2.10.10`, `loki:3.6.19`, `alloy:v1.21.2`, `opentelemetry-collector-contrib:0.163.2`, `grafana:12.4`) to address reported CVEs.
-  * Updated Rust dependencies (`wasmtime`, `rustls`, `rustls-webpki`, `webpki-root-certs`, `h2`, `crossbeam-epoch`) to address RustSec advisories and the eMudhra/emSign CA distrust.
+  * Updated Rust dependencies (`wasmtime`, `rustls`, `rustls-webpki`, `webpki-root-certs`, `h2`, `crossbeam-epoch`, `tokio`, `cookie`, `url`, `libz-sys`, `pulldown-cmark`, `pin-project-lite`) to address RustSec advisories, a yanked crate version and the eMudhra/emSign CA distrust.
 
 ### Changed
 * Updated NetBird to version `0.81.3` and disabled GeoLite database updates in NetBird Management.
 * Updated Rust toolchain to `v1.97.1`.
 * LEA: Refactored configurator breadcrumbs to display `"Configure ..."` instead of raw resource IDs.
+* LEA: Reworked the network interface list in the `PeerConfigurator` (sorted by kind and name, toggles for network type and CAN FD, CAN settings merged into one column).
+* CLEO: Changed the table output of `list devices` to `Name | ID | NetworkInterface | Tags` and of `list cluster-deployments` to `Name | ClusterId | Status`.
+* Peer, cluster and VIPER test names may now be a single character long.
+* VIPER: Test suite identifiers may now be up to 64 characters long.
+* VIPER: Boolean test parameters now always require a default value.
 
 ### Removed
 * Removed the legacy `Executor` feature from openDuT (replaced by VIPER) along with the `nginx-webdav` container from Localenv and Testenv.
+
+### Breaking changes
+
+#### When upgrading the backend
+
+* CARL now logs to `stderr` instead of `stdout` (`logging.pipe.stream` in `carl.toml`). Adjust log collection if it only captures `stdout`.
+* Keycloak is upgraded from `26.2.5` to `26.8.4`. When Keycloak is managed externally, assign the `kc-admin-api` client scope as described under "Security / Dependencies" above.
+* VIPER (only with the `viper` feature enabled): VIPER test runs now target a peer instead of a cluster.
+  VIPER test runs persisted by previous versions cannot be loaded and need to be recreated.
+
+#### When upgrading EDGAR
+
+* EDGAR now logs to `stderr` instead of `stdout`. Adjust log collection if it only captures `stdout`.
+
+Contributors:
+[@Dr-Eckig](https://github.com/Dr-Eckig),
+[@mbfm](https://github.com/mbfm),
+[@sdv-infy](https://github.com/sdv-infy)
+[@reimarstier](https://github.com/reimarstier),
 
 ## [v0.10.2] - 2026-06-11
 
