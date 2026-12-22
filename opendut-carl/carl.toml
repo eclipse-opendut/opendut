@@ -32,7 +32,7 @@ issuer.url = "https://auth.opendut.local/realms/opendut/"
 # issuer url that CARL tells the clients to use (required in test environment)
 issuer.remote.url = "https://auth.opendut.local/realms/opendut/"
 issuer.admin.url = "https://auth.opendut.local/admin/realms/opendut/"
-scopes = ""
+scopes = "kc-admin-api"
 
 [network.oidc.client.tls]
 ca = ""

@@ -78,7 +78,7 @@ services:
       context: ../../..
       dockerfile: ./.ci/deploy/localenv/data/keycloak/Dockerfile-keycloak-server
       args:
-        KEYCLOAK_VERSION: 26.8.1
+        KEYCLOAK_VERSION: 26.8.4
     #command: ['start', '--optimized']
     restart: unless-stopped
     depends_on:
@@ -121,7 +121,7 @@ services:
       context: ../../..
       dockerfile: .ci/deploy/localenv/data/keycloak/Dockerfile-keycloak-provision
       args:
-        KEYCLOAK_VERSION: 26.8.1
+        KEYCLOAK_VERSION: 26.8.4
     depends_on:
       keycloak:
         condition: service_started
@@ -447,7 +447,7 @@ services:
       - OPENDUT_CARL_NETWORK_OIDC_CLIENT_ISSUER_URL=https://${OPENDUT_DOMAIN_AUTH}/realms/opendut/
       - OPENDUT_CARL_NETWORK_OIDC_CLIENT_ISSUER_REMOTE_URL=https://${OPENDUT_DOMAIN_AUTH}/realms/opendut/
       - OPENDUT_CARL_NETWORK_OIDC_CLIENT_ISSUER_ADMIN_URL=https://${OPENDUT_DOMAIN_AUTH}/admin/realms/opendut/
-      - OPENDUT_CARL_NETWORK_OIDC_CLIENT_SCOPES=
+      - OPENDUT_CARL_NETWORK_OIDC_CLIENT_SCOPES=kc-admin-api
       # Persistence
       - OPENDUT_CARL_PERSISTENCE_ENABLED=true
       - OPENDUT_CARL_PERSISTENCE_DATABASE_FILE=/var/lib/opendut/carl/data/opendut.db

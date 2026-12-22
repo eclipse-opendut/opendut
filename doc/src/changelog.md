@@ -41,11 +41,15 @@ Always create a database backup before upgrading CARL.
 * `viper-py`: Adapted assertion failure error messages to match CPython.
 * `cargo-ci`: Propagate non-zero exit codes when running sub-packages (e.g. `cargo cleo`).
 * Security / Dependencies:
-  * Updated Keycloak in Localenv to version `26.8.1` (previously `26.7.2`, which included the fix for [CVE-2026-18963](https://access.redhat.com/security/cve/cve-2026-18963)).  
-    OpenDuT was not actually vulnerable, if it was deployed with the default configuration,
-    since the recommended temporary mitigation of disabling the password reset functionality is the default anyways.  
-    Updating to this version is only urgent, if you have reconfigured Keycloak to offer a password reset.
-    If you cannot update the openDuT version right away, you can also update Keycloak separately by using the up-to-date deployment scripts.
+  * Updated Keycloak in Localenv to version `26.8.4` (from `26.7.2`), addressing numerous security vulnerabilities fixed across Keycloak [26.8.1](https://github.com/keycloak/keycloak/releases/tag/26.8.1), [26.8.2](https://github.com/keycloak/keycloak/releases/tag/26.8.2), [26.8.3](https://github.com/keycloak/keycloak/releases/tag/26.8.3), and [26.8.4](https://github.com/keycloak/keycloak/releases/tag/26.8.4), including:
+    * [CVE-2026-127227](https://nvd.nist.gov/vuln/detail/CVE-2026-127227) (fixed in `26.8.3`): Critical account takeover in identity provider broker login flows, allowing an attacker with a valid brokered account to log in as any local user (including realm administrators) without their password or MFA.
+    * [CVE-2026-18963](https://access.redhat.com/security/cve/cve-2026-18963) (fixed in `26.8.1`): Critical unauthenticated account takeover via reset-credentials flow bypass (not exploitable in openDuT's default configuration where password reset is disabled).
+    * Additional authentication, OIDC, PKCE, and Dynamic Client Registration security fixes in `26.8.2`–`26.8.4` (including `CVE-2026-114461`, `CVE-2026-125652`, `CVE-2026-133221`, `CVE-2026-133434`, and `CVE-2026-109081`).
+    * Updating Keycloak to `26.8.4` is **urgent** if you have configured an upstream Identity Provider (IdP brokering) or enabled password reset, and recommended for all deployments. If you cannot update openDuT right away, you can update Keycloak separately using the updated deployment scripts (ensuring the `kc-admin-api` scope is assigned as noted below).
+  * Adapted Keycloak provisioning and CARL OIDC client configuration for Keycloak `26.8.2`+ breaking changes:
+    * Assigned the built-in `kc-admin-api` client scope to `opendut-carl-client` (realm `opendut`) and `netbird-backend` (realm `netbird`), and configured CARL to request `kc-admin-api` by default. Operators managing Keycloak externally must assign the `kc-admin-api` scope to these service-account clients before upgrading Keycloak to `26.8.2` or newer.
+    * Disabled `fullScopeAllowed` on provisioned Keycloak clients, added an explicit `account` audience mapper to the `roles` client scope in the `opendut` realm, and configured explicit role scope mappings for clients requiring realm or client roles (`opendut-carl-client`, `opendut-lea-client`, `netbird-backend`).
+    * Checked HTTP response status codes in `RegistrationClient` (`opendut-auth`) before deserializing Keycloak Admin REST API responses so `401`/`403` errors are surfaced clearly.
   * Updated Localenv container images (`postgres:14.24`, `traefik:v3.7.16`, `prometheus:v3.15.1`, `tempo:2.10.10`, `loki:3.6.19`, `alloy:v1.21.2`, `opentelemetry-collector-contrib:0.163.2`, `grafana:12.4`) to address reported CVEs.
   * Updated Rust dependencies (`wasmtime`, `rustls`, `rustls-webpki`, `webpki-root-certs`, `h2`, `crossbeam-epoch`) to address RustSec advisories and the eMudhra/emSign CA distrust.
 

@@ -8,6 +8,8 @@ By default, openDuT uses Keycloak's built-in user database. In many organization
 
 When an upstream IdP is configured, Keycloak acts as an identity *broker*: users authenticate against your existing provider, and Keycloak issues tokens that openDuT components consume. This keeps user management centralized in your organization's own directory while keeping the openDuT integration clean.
 
+> **Security Warning:** Ensure you run **Keycloak `26.8.4` or newer** when configuring an upstream identity provider. Earlier versions are affected by [CVE-2026-127227](https://nvd.nist.gov/vuln/detail/CVE-2026-127227), a critical account-takeover vulnerability in identity provider broker login flows.
+
 ## Overview of the Federation Flow
 
 ```

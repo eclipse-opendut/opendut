@@ -206,7 +206,7 @@ create_public_client() {
         "clientId": "$CLIENT_NAME",
         "publicClient": true,
         "standardFlowEnabled": true,
-        "fullScopeAllowed": true,
+        "fullScopeAllowed": false,
         "webOrigins": ["*"],
         "redirectUris": ["$CLIENT_REDIRECT_URI"],
         "attributes": {
@@ -218,7 +218,8 @@ EOF
     echo "Public client ${CLIENT_NAME} created. Result code: $?"
 
   else
-    echo "WARNING: Client ${CLIENT_NAME} already exists in realm ${CLIENT_REALM}."
+    echo "WARNING: Client ${CLIENT_NAME} already exists in realm ${CLIENT_REALM}. Ensuring fullScopeAllowed=false."
+    kcadm update clients/"$CLIENT_EXISTS" -r "${CLIENT_REALM}" -s fullScopeAllowed=false
     return
   fi
 
@@ -250,7 +251,7 @@ create_public_client_with_direct_access() {
         "implicitFlowEnabled": false,
         "directAccessGrantsEnabled": true,
         "standardFlowEnabled": true,
-        "fullScopeAllowed": true,
+        "fullScopeAllowed": false,
         "frontchannelLogout": true,
         "attributes": {
           "saml_idp_initiated_sso_url_name": "",
@@ -269,7 +270,8 @@ EOF
     echo "Public client ${CLIENT_NAME} created. Result code: $?"
 
   else
-    echo "WARNING: Client ${CLIENT_NAME} already exists in realm ${CLIENT_REALM}."
+    echo "WARNING: Client ${CLIENT_NAME} already exists in realm ${CLIENT_REALM}. Ensuring fullScopeAllowed=false."
+    kcadm update clients/"$CLIENT_EXISTS" -r "${CLIENT_REALM}" -s fullScopeAllowed=false
     return
   fi
 
@@ -311,6 +313,7 @@ create_secret_client() {
         "secret": "$CLIENT_SECRET",
         "directAccessGrantsEnabled": true,
         "standardFlowEnabled": true,
+        "fullScopeAllowed": false,
         "frontchannelLogout": true,
         "attributes": {
           "saml_idp_initiated_sso_url_name": "",
@@ -325,7 +328,8 @@ EOF
     echo "Secret client ${CLIENT_NAME} created. Result code: $?"
 
     else
-      echo "WARNING: Client ${CLIENT_NAME} already exists in realm ${CLIENT_REALM}."
+      echo "WARNING: Client ${CLIENT_NAME} already exists in realm ${CLIENT_REALM}. Ensuring fullScopeAllowed=false."
+      kcadm update clients/"$CLIENT_EXISTS" -r "${CLIENT_REALM}" -s fullScopeAllowed=false
       return
     fi
 
@@ -431,6 +435,12 @@ client_scope_add_audience() {
 
   CLIENT_SCOPE_ID=$(get_client_scope_id "$CLIENT_SCOPE_NAME" "$CLIENT_SCOPE_REALM")
 
+  EXISTING_MAPPER_ID=$(kcadm get client-scopes/"$CLIENT_SCOPE_ID"/protocol-mappers/models -r "${CLIENT_SCOPE_REALM}" | jq -r ".[] | select(.name==\"$CLIENT_SCOPE_AUDIENCE_NAME\").id")
+  if [ -n "$EXISTING_MAPPER_ID" ]; then
+    echo "Audience mapper '$CLIENT_SCOPE_AUDIENCE_NAME' already exists on client scope '$CLIENT_SCOPE_NAME'"
+    return
+  fi
+
   kcadm create client-scopes/"$CLIENT_SCOPE_ID"/protocol-mappers/models -r "${CLIENT_SCOPE_REALM}" -f - << EOF
    {
      "protocol": "openid-connect",
@@ -471,6 +481,56 @@ client__assign_service_account_role() {
   CLIENT_REALM="${4:-$REALM}"
 
   kcadm add-roles -r "$CLIENT_REALM" --uusername service-account-"$CLIENT_NAME" --cclientid "$CLIENT_ROLE_CLIENT_ID" --rolename "$CLIENT_ROLE_NAME"
+}
+
+client__add_realm_role_scope_mapping() {
+  CLIENT_NAME="$1"
+  ROLE_NAME="$2"
+  CLIENT_REALM="${3:-$REALM}"
+
+  CLIENT_ID=$(get_client_id "$CLIENT_NAME" "$CLIENT_REALM")
+  ROLE_JSON=$(get_realm_role_by_name "$ROLE_NAME" "$CLIENT_REALM")
+  if [ -z "$CLIENT_ID" ] || [ -z "$ROLE_JSON" ]; then
+    echo "WARNING: Failed to resolve client '$CLIENT_NAME' or realm role '$ROLE_NAME' in realm '$CLIENT_REALM'"
+    return 1
+  fi
+
+  kcadm create clients/"$CLIENT_ID"/scope-mappings/realm -r "${CLIENT_REALM}" -f - << EOF
+[$ROLE_JSON]
+EOF
+  # shellcheck disable=SC2181
+  if [ $? -eq 0 ]; then
+    echo "Added realm role scope mapping '$ROLE_NAME' to client '$CLIENT_NAME'"
+  else
+    echo "WARNING: Failed to add realm role scope mapping '$ROLE_NAME' to client '$CLIENT_NAME'"
+    return 1
+  fi
+}
+
+client__add_client_role_scope_mapping() {
+  CLIENT_NAME="$1"
+  CLIENT_ROLE_CLIENT_ID="$2"
+  CLIENT_ROLE_NAME="$3"
+  CLIENT_REALM="${4:-$REALM}"
+
+  CLIENT_ID=$(get_client_id "$CLIENT_NAME" "$CLIENT_REALM")
+  ROLE_CLIENT_UUID=$(get_client_id "$CLIENT_ROLE_CLIENT_ID" "$CLIENT_REALM")
+  ROLE_JSON=$(kcadm get clients/"$ROLE_CLIENT_UUID"/roles/"$CLIENT_ROLE_NAME" -r "${CLIENT_REALM}")
+  if [ -z "$CLIENT_ID" ] || [ -z "$ROLE_CLIENT_UUID" ] || [ -z "$ROLE_JSON" ]; then
+    echo "WARNING: Failed to resolve client '$CLIENT_NAME' or client role '$CLIENT_ROLE_CLIENT_ID/$CLIENT_ROLE_NAME' in realm '$CLIENT_REALM'"
+    return 1
+  fi
+
+  kcadm create clients/"$CLIENT_ID"/scope-mappings/clients/"$ROLE_CLIENT_UUID" -r "${CLIENT_REALM}" -f - << EOF
+[$ROLE_JSON]
+EOF
+  # shellcheck disable=SC2181
+  if [ $? -eq 0 ]; then
+    echo "Added client role scope mapping '$CLIENT_ROLE_CLIENT_ID/$CLIENT_ROLE_NAME' to client '$CLIENT_NAME'"
+  else
+    echo "WARNING: Failed to add client role scope mapping '$CLIENT_ROLE_CLIENT_ID/$CLIENT_ROLE_NAME' to client '$CLIENT_NAME'"
+    return 1
+  fi
 }
 
 function add_github_enterprise_idp {

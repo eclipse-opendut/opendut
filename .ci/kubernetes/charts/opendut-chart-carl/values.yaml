@@ -112,7 +112,7 @@ config:
       enabled: true
       client:
         id: "opendut-carl-client"
-        scopes: ''
+        scopes: 'kc-admin-api'
         secret: tbd
         issuer:
           url: https://keycloak/realms/opendut/

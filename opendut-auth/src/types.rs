@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 pub const SCOPE_ADMIN_API: &str = "opendut-admin-api";
 /// OAuth scope required to access the edge API (PeerMessagingBroker)
 pub const SCOPE_EDGE_API: &str = "opendut-edge-api";
+/// Built-in Keycloak OAuth scope required to access the Keycloak Admin REST API (Keycloak 26.8.2+)
+pub const SCOPE_KC_ADMIN_API: &str = "kc-admin-api";
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(untagged)]
