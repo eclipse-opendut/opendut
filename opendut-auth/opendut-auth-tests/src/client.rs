@@ -1,7 +1,9 @@
 use oauth2::{ClientId, ClientSecret};
 use serde::Deserialize;
 use opendut_auth::confidential::client::{ConfidentialClient, ConfidentialClientRef};
-use opendut_auth::confidential::config::{OidcClientConfig, OidcConfidentialClientConfig};
+use opendut_auth::confidential::config::{
+    OidcClientConfig, OidcConfidentialClientConfig, OidcResourceOwnerConfidentialClientConfig,
+};
 use opendut_auth::confidential::IssuerUrl;
 use crate::localenv_reqwest_client;
 
@@ -25,7 +27,7 @@ async fn confidential_edgar_client() -> ConfidentialClientRef {
 async fn confidential_netbird_client() -> ConfidentialClientRef {
     opendut_util::testing::init_localenv_secrets();
     let reqwest_client = localenv_reqwest_client().await;
-    let client_config = OidcClientConfig::Confidential(OidcConfidentialClientConfig::new(
+    let client_config = OidcClientConfig::ResourceOwner(OidcResourceOwnerConfidentialClientConfig::new(
         ClientId::new("netbird-backend".to_string()),
         ClientSecret::new(
             std::env::var("NETBIRD_MANAGEMENT_CLIENT_SECRET")
@@ -33,6 +35,9 @@ async fn confidential_netbird_client() -> ConfidentialClientRef {
         ),
         IssuerUrl::try_from("https://auth.opendut.local/realms/netbird/").unwrap(),
         vec![],
+        "netbird".to_string(),
+        std::env::var("NETBIRD_PASSWORD")
+            .expect("NETBIRD_PASSWORD environment variable not set in test environment"),
     ));
 
     ConfidentialClient::from_client_config(client_config, reqwest_client)
@@ -76,6 +81,8 @@ async fn test_confidential_client_for_netbird() {
         .send()
         .await
         .expect("Failed to request NetBird users")
+        .error_for_status()
+        .expect("NetBird /api/users returned error status")
         .json::<Vec<NetbirdUser>>()
         .await
         .expect("Failed to deserialize NetBird users");

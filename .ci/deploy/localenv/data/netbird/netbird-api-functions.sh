@@ -61,6 +61,23 @@ keycloak_client_in_realm_netbird_is_present() {
   fi
 }
 
+keycloak_client_has_default_scope_in_realm_netbird() {
+  local client_id="$1"
+  local required_scope="$2"
+
+  keycloak_admin_auth
+  CLIENTS=$(keycloak_list_clients_in_realm_netbird)
+  if [ -n "$CLIENTS" ]; then
+    KEYCLOAK_CLIENT=$(echo "$CLIENTS" | jq -r ".[] | select(.clientId==\"$client_id\" and ((.defaultClientScopes // []) | index(\"$required_scope\") != null)) | .clientId" 2>/dev/null)
+    if [ -n "$KEYCLOAK_CLIENT" ]; then
+      echo "Keycloak client '${client_id}' has default scope '${required_scope}'"
+      return 0
+    fi
+  fi
+  echo "Keycloak client '${client_id}' does not yet have default scope '${required_scope}'"
+  return 1
+}
+
 keycloak_user_count() {
   KEYCLOAK_REALM="${1:-netbird}"
 
@@ -133,6 +150,25 @@ wait_for_keycloak_client__in_realm_netbird() {
     fi
     keycloak_client_in_realm_netbird_is_present "$user_name" && break
     echo "Waiting for $user_name to be available..."
+    sleep "$sleep_time"
+  done
+}
+
+wait_for_keycloak_client_scope__in_realm_netbird() {
+  local client_id="${1:-netbird-backend}"
+  local required_scope="${2:-kc-admin-api}"
+  local timeout="${3:-60}"
+  local sleep_time="${4:-5}"
+  local start_time=$(date +%s)
+  local end_time=$((start_time + timeout))
+  while true; do
+    local now=$(date +%s)
+    if [ "$now" -gt "$end_time" ]; then
+      echo "Timeout ($timeout seconds) while waiting for default scope '$required_scope' on client '$client_id' in keycloak"
+      return 1
+    fi
+    keycloak_client_has_default_scope_in_realm_netbird "$client_id" "$required_scope" && break
+    echo "Waiting for default scope '$required_scope' on client '$client_id'..."
     sleep "$sleep_time"
   done
 }
